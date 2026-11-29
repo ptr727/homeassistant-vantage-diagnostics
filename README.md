@@ -329,6 +329,7 @@ The third-party tools, libraries, and actions this project depends on.
 - [HACS][hacs-link]: Community store for Home Assistant custom integrations.
 - [hassfest][hassfest-link]: Home Assistant integration validator.
 - [Home Assistant][home-assistant-link]: Home automation platform.
+- [jq][jq-link]: JSON processor.
 - [markdownlint-cli2][markdownlint-cli2-link]: Markdown linter.
 - [mypy][mypy-link]: Static type checker for Python.
 - [Nerdbank.GitVersioning][nerdbank-gitversioning-link]: Version computation from git height.
@@ -394,6 +395,7 @@ Licensed under the [MIT License][license]\
 [hacs-link]: https://hacs.xyz/
 [hassfest-link]: https://github.com/home-assistant/actions
 [home-assistant-link]: https://www.home-assistant.io/
+[jq-link]: https://jqlang.org/
 [markdownlint-cli2-link]: https://github.com/DavidAnson/markdownlint-cli2
 [mypy-link]: https://mypy-lang.org/
 [nerdbank-gitversioning-link]: https://github.com/dotnet/Nerdbank.GitVersioning
