@@ -317,24 +317,30 @@ The third-party tools, libraries, and actions this project depends on.
 
 - [actionlint][actionlint-link]: GitHub Actions workflow linter.
 - [aiovantage][aiovantage-link]: Async Python client for Vantage InFusion controllers.
-- [Codecov][codecov-link]: Code coverage reporting service.
+- [Codecov][codecov-link]: Coverage reporting service.
+- [CodeRabbit][coderabbit-link]: AI code review service.
 - [Create Pull Request][create-pull-request-link]: GitHub action that opens a pull request from workspace changes.
 - [cspell][cspell-link]: Spell checker.
+- [Docker][docker-link]: Container build and runtime platform.
 - [editorconfig-checker][editorconfig-checker-link]: Line-ending and whitespace linter.
 - [GitHub Actions][github-actions-link]: CI and automation runner.
+- [GitHub Copilot][github-copilot-link]: AI coding assistant and code reviewer.
 - [GitHub Dependabot][github-dependabot-link]: Dependency update bot.
+- [HACS][hacs-link]: Community store for Home Assistant custom integrations.
 - [hassfest][hassfest-link]: Home Assistant integration validator.
+- [Home Assistant][home-assistant-link]: Home automation platform.
+- [jq][jq-link]: JSON processor.
 - [markdownlint-cli2][markdownlint-cli2-link]: Markdown linter.
-- [mypy][mypy-link]: Python static type checker.
+- [mypy][mypy-link]: Static type checker for Python.
 - [Nerdbank.GitVersioning][nerdbank-gitversioning-link]: Version computation from git height.
+- [Paths Filter][paths-filter-link]: GitHub action that filters jobs by changed paths.
 - [pre-commit][pre-commit-link]: Git hook manager.
-- [pyright][pyright-link]: Python static type checker.
-- [pytest][pytest-link]: Python test framework.
+- [pyright][pyright-link]: Static type checker for Python.
+- [pytest][pytest-link]: Test framework for Python.
 - [pytest-cov][pytest-cov-link]: Coverage plugin for pytest.
 - [pytest-homeassistant-custom-component][pytest-homeassistant-custom-component-link]: Test harness for Home Assistant custom integrations.
+- [Qodo][qodo-link]: AI code review service.
 - [ruff][ruff-link]: Python linter and formatter.
-- [ShellCheck][shellcheck-link]: Shell script static analyzer.
-- [shfmt][shfmt-link]: Shell script formatter.
 - [uv][uv-link]: Python package and project manager.
 
 ## License
@@ -377,23 +383,29 @@ Licensed under the [MIT License][license]\
 [actionlint-link]: https://github.com/rhysd/actionlint
 [aiovantage-link]: https://github.com/loopj/aiovantage
 [codecov-link]: https://about.codecov.io/
+[coderabbit-link]: https://www.coderabbit.ai/
 [coverage-link]: https://app.codecov.io/gh/ptr727/homeassistant-vantage-diagnostics
 [create-pull-request-link]: https://github.com/marketplace/actions/create-pull-request
 [cspell-link]: https://cspell.org
+[docker-link]: https://www.docker.com/
 [editorconfig-checker-link]: https://github.com/editorconfig-checker/editorconfig-checker
 [github-actions-link]: https://github.com/actions
+[github-copilot-link]: https://github.com/features/copilot
 [github-dependabot-link]: https://github.com/dependabot
+[hacs-link]: https://hacs.xyz/
 [hassfest-link]: https://github.com/home-assistant/actions
+[home-assistant-link]: https://www.home-assistant.io/
+[jq-link]: https://jqlang.org/
 [markdownlint-cli2-link]: https://github.com/DavidAnson/markdownlint-cli2
 [mypy-link]: https://mypy-lang.org/
 [nerdbank-gitversioning-link]: https://github.com/dotnet/Nerdbank.GitVersioning
+[paths-filter-link]: https://github.com/dorny/paths-filter
 [pre-commit-link]: https://pre-commit.com/
 [pyright-link]: https://github.com/microsoft/pyright
 [pytest-cov-link]: https://github.com/pytest-dev/pytest-cov
 [pytest-homeassistant-custom-component-link]: https://github.com/MatthewFlamm/pytest-homeassistant-custom-component
 [pytest-link]: https://docs.pytest.org/
+[qodo-link]: https://www.qodo.ai/
 [ruff-link]: https://docs.astral.sh/ruff/
-[shellcheck-link]: https://www.shellcheck.net/
-[shfmt-link]: https://github.com/mvdan/sh
 [uv-link]: https://docs.astral.sh/uv/
 [vantage-integration-link]: https://github.com/loopj/home-assistant-vantage
