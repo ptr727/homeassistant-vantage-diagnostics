@@ -11,6 +11,7 @@
         "editor.formatOnSave": true,
         "editor.formatOnType": false,
         "files.trimTrailingWhitespace": true,
+        "markdown.extension.toc.levels": "2..3",
         // The interpreter is the uv-managed .venv that scripts/setup creates.
         // The Python extension auto-detects .venv.
         "python.terminal.activateEnvironment": true,
@@ -60,7 +61,8 @@
             "redhat.vscode-yaml",
             "ryanluker.vscode-coverage-gutters",
             "streetsidesoftware.code-spell-checker",
-            "timonwong.shellcheck"
+            "timonwong.shellcheck",
+            "yzhang.markdown-all-in-one"
         ]
     }
 }

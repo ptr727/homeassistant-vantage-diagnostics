@@ -1,4 +1,4 @@
-# homeassistant-vantage-diagnostics
+# homeassistant-vantage-diagnostics <!-- omit from toc -->
 
 Home Assistant integration adding controller diagnostics to the Vantage InFusion integration.
 
@@ -7,23 +7,23 @@ It adds diagnostics alongside that integration and does not replace it.
 It reuses the stock integration's configuration and opens one extra connection of its own for the trigger and system log events.
 It installs through the Home Assistant Marketplace as a custom repository.
 
-## Build and Distribution
+## Build and Distribution <!-- omit from toc -->
 
 - **Source Code**: [GitHub][github-link] for source, issues, discussions, and CI/CD pipelines.
 - **Versioned Releases**: [GitHub Releases][releases-link] for version-tagged source archives and the `vantage_diagnostics.zip` integration archive that the Marketplace installs.
 
-### Build Status
+### Build Status <!-- omit from toc -->
 
 [![Build Status][buildstatus-shield]][actions-link]\
 [![Last Commit][lastcommit-shield]][commits-link]\
 [![Coverage][coverage-shield]][coverage-link]
 
-### Releases
+### Releases <!-- omit from toc -->
 
 [![GitHub Release][releaseversion-shield]][releases-link]\
 [![GitHub Pre-Release][prereleaseversion-shield]][releases-link]
 
-### Release Notes
+### Release Notes <!-- omit from toc -->
 
 **Version 0.1**:
 
@@ -39,26 +39,24 @@ It installs through the Home Assistant Marketplace as a custom repository.
 
 See [Release History][history] for complete release notes and older versions.
 
-## Table of Contents
+## Table of Contents <!-- omit from toc -->
 
-- [homeassistant-vantage-diagnostics](#homeassistant-vantage-diagnostics)
-  - [Build and Distribution](#build-and-distribution)
-    - [Build Status](#build-status)
-    - [Releases](#releases)
-    - [Release Notes](#release-notes)
-  - [Table of Contents](#table-of-contents)
-  - [Overview](#overview)
-  - [Events](#events)
-  - [Entities](#entities)
-  - [Services](#services)
-  - [Blueprints](#blueprints)
-  - [Installation](#installation)
-  - [Configuration](#configuration)
-  - [Questions or Issues](#questions-or-issues)
-  - [Development Environment Setup](#development-environment-setup)
-  - [Contributing](#contributing)
-  - [3rd Party Tools](#3rd-party-tools)
-  - [License](#license)
+- [Overview](#overview)
+- [Events](#events)
+  - [`vantage_trigger`](#vantage_trigger)
+  - [`vantage_system_log`](#vantage_system_log)
+  - [`vantage_module_fault`](#vantage_module_fault)
+  - [`vantage_module_recovered`](#vantage_module_recovered)
+- [Entities](#entities)
+- [Services](#services)
+- [Blueprints](#blueprints)
+- [Installation](#installation)
+- [Configuration](#configuration)
+- [Questions or Issues](#questions-or-issues)
+- [Development Environment Setup](#development-environment-setup)
+- [Contributing](#contributing)
+- [3rd Party Tools](#3rd-party-tools)
+- [License](#license)
 
 ## Overview
 
