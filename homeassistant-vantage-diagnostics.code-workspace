@@ -11,6 +11,10 @@
         "editor.formatOnSave": true,
         "editor.formatOnType": false,
         "files.trimTrailingWhitespace": true,
+        "[markdown]": { "files.trimTrailingWhitespace": false },
+        "[plaintext]": { "files.trimTrailingWhitespace": false },
+        "files.encoding": "utf8",
+        "git.alwaysSignOff": true,
         "markdown.extension.toc.levels": "2..3",
         // The interpreter is the uv-managed .venv that scripts/setup creates.
         // The Python extension auto-detects .venv.
@@ -32,7 +36,7 @@
             "editor.formatOnSave": true,
             "editor.codeActionsOnSave": {
                 "source.fixAll.ruff": "explicit",
-                "source.organizeImports.ruff": "explicit"
+                "source.organizeImports": "explicit"
             }
         },
         "github.copilot.chat.commitMessageGeneration.instructions": [
@@ -52,6 +56,7 @@
             "charliermarsh.ruff",
             "davidanson.vscode-markdownlint",
             "editorconfig.editorconfig",
+            "fanaticpythoner.better-todo-tree",
             "github.vscode-github-actions",
             "github.vscode-pull-request-github",
             "ms-python.mypy-type-checker",
