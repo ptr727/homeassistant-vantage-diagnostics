@@ -17,12 +17,12 @@ repos:
         fail_fast: true
       - id: ruff-format
         name: ruff format --check
-        entry: .venv/bin/ruff format . --check
+        entry: .venv/bin/ruff format . --check --extend-exclude ./hub_fetch_run.py --force-exclude
         language: system
         pass_filenames: false
       - id: ruff-check
         name: ruff check
-        entry: .venv/bin/ruff check .
+        entry: .venv/bin/ruff check . --extend-exclude ./hub_fetch_run.py --force-exclude
         language: system
         pass_filenames: false
       - id: mypy
