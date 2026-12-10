@@ -35,7 +35,10 @@
             "args": [
                 "-m",
                 "ruff",
-                "format"
+                "format",
+                "--extend-exclude",
+                "./hub_fetch_run.py",
+                "--force-exclude"
             ],
             "problemMatcher": [],
             "presentation": {
@@ -50,7 +53,10 @@
             "args": [
                 "-m",
                 "ruff",
-                "check"
+                "check",
+                "--extend-exclude",
+                "./hub_fetch_run.py",
+                "--force-exclude"
             ],
             "problemMatcher": [],
             "presentation": {

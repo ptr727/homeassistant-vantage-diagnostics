@@ -1,3 +1,4 @@
+# pyright: strict
 """Fetch a ptr727/ProjectTemplate script fresh from `main` and run it through uv.
 
 Never pinned or vendored: a pin nothing keeps current goes stale by construction.
@@ -7,7 +8,7 @@ The script runs as `uv run --no-project --script`.
 The packages its PEP 723 block declares therefore resolve, beside the data files it reads, which are fetched from the same ref.
 Usage: hub_fetch_run.py <hub-relative-path> [script-args...]
 Example: hub_fetch_run.py .github/actions/prose-gate/prose_lint.py --diff-commit -- <paths>
-On SIGINT or SIGTERM it stops the script, removes the fetched tree, and re-raises the signal.
+On SIGINT or SIGTERM it stops its direct child, the `uv run` that runs the script. It then removes the fetched tree and re-raises the signal.
 """
 
 import contextlib
@@ -21,6 +22,7 @@ import tempfile
 import urllib.error
 import urllib.request
 from pathlib import Path
+from types import FrameType
 
 HUB_REPO = "ptr727/ProjectTemplate"
 HUB_RAW_BASE = f"https://raw.githubusercontent.com/{HUB_REPO}"
@@ -30,10 +32,15 @@ PROVENANCE_VAR = "PROSE_GATE_PROVENANCE"
 PROSE_GATE_PATH = ".github/actions/prose-gate/prose_lint.py"
 # The files a script reads or imports from the hub tree, fetched before it runs.
 COMPANIONS = {
-    PROSE_GATE_PATH: (".github/actions/prose-gate/prose-gate.json",),
-    "scripts/docker_lint.py": (),
+    PROSE_GATE_PATH: (
+        ".github/actions/prose-gate/prose-gate.json",
+        ".github/actions/prose-gate/markdown_toc.py",
+    ),
+    "scripts/toc_lint.py": (".github/actions/prose-gate/markdown_toc.py",),
+    "scripts/docker_lint.py": ("scripts/docker-lint-pins/Dockerfile",),
 }
 LOOKUP_TIMEOUT = 5
+STOP_TIMEOUT = 10
 
 
 def lookup_via_git() -> tuple[str | None, str]:
@@ -80,10 +87,11 @@ def resolve_main_commit() -> str | None:
         request.add_unredirected_header("Authorization", f"Bearer {token}")
     try:
         with urllib.request.urlopen(request, timeout=LOOKUP_TIMEOUT) as response:
-            sha = response.read().decode(errors="replace").strip()
+            body: bytes = response.read()
+        sha = body.decode(errors="replace").strip()
     except urllib.error.HTTPError as exc:
         reason = f"HTTP {exc.code}"
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:  # noqa: BLE001  # any lookup failure falls back to git ls-remote
         reason = type(exc).__name__
     else:
         if re.fullmatch(r"[0-9a-f]{40}", sha):
@@ -118,6 +126,21 @@ def fetch_all(ref: str, paths: tuple[str, ...]) -> dict[str, bytes]:
         except (urllib.error.URLError, OSError) as exc:
             raise FetchError(url, exc) from exc
     return fetched
+
+
+def stop(child: subprocess.Popen[bytes]) -> None:
+    """Stop `child`, killing it if it outlasts SIGTERM, so a stop always ends.
+
+    The handler passes over a second Ctrl-C.
+    So a child ignoring SIGTERM would otherwise hold this process and its fetched tree forever.
+    The kill reaches `child` alone, which is `uv run` rather than the script it started.
+    """
+    child.terminate()
+    try:
+        child.wait(timeout=STOP_TIMEOUT)
+    except subprocess.TimeoutExpired:
+        child.kill()
+        child.wait()
 
 
 USAGE = "usage: hub_fetch_run.py <hub-relative-path> [script-args...]"
@@ -174,21 +197,21 @@ def main(argv: list[str]) -> int:
         try:
             return child.wait()
         finally:
-            child.terminate()
-            child.wait()
+            stop(child)
 
 
 # The first signal the handler took, where one interrupted the run.
 received: list[int] = []
 
 
-def on_signal(signum: int, _frame: object) -> None:
+def on_signal(signum: int, frame: FrameType | None) -> None:
     """Record the signal and raise KeyboardInterrupt, so both signals unwind one path.
 
     A later signal is passed over, since it would cut the unwinding short. One is the SIGTERM that
     `uv run` forwards to a process group the terminal's SIGINT already reached.
+    A later signal can start inside this handler, so a call from this frame returns too.
     """
-    if received:
+    if received or (frame is not None and frame.f_code is on_signal.__code__):
         return
     received.append(signum)
     raise KeyboardInterrupt
