@@ -43,10 +43,8 @@ runs:
         hacc=$(jq -er '."pytest-hacc-version"' <<<"$LEG")
         packages=("homeassistant==$ha" "pytest-homeassistant-custom-component==$hacc")
         uv pip install --python .venv/bin/python "${packages[@]}"
+        # The constraints file must match the installed Home Assistant, since another version's file gives uv no solution.
+        # So the leg installs once to provide that file, and again under it.
         constraints=$(.venv/bin/python -c 'import homeassistant, pathlib; print(pathlib.Path(homeassistant.__file__).parent / "package_constraints.txt")')
-        if [[ ! -f "$constraints" ]]; then
-          echo "::error::Home Assistant $ha ships no constraints file at $constraints"
-          exit 1
-        fi
         uv pip install --python .venv/bin/python --constraint "$constraints" "${packages[@]}"
         echo "Testing Home Assistant $ha with pytest-homeassistant-custom-component $hacc"
