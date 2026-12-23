@@ -18,7 +18,8 @@ scripts/lint                  # verify: ruff format --check, ruff check, mypy --
 
 The `pre-commit` hook in [`.pre-commit-config.yaml`](./.pre-commit-config.yaml) runs the same four lint checks on every commit.
 It also runs the diff-scoped prose gate and the whole-tree line-ending gate.
-The `scripts/setup` command enables the hook in the base clone.
+The `scripts/setup` command enables the hook in a base clone outside a container.
+For a bind-mounted checkout, enable it from the host with `python3 hub_fetch_run.py scripts/enable_hooks.py`.
 
 ## Runbooks
 

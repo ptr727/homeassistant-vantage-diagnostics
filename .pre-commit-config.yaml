@@ -2,6 +2,8 @@
 # Type checking also needs Home Assistant installed there to resolve the integration's imports.
 # The prose/EOL hooks fetch their scripts fresh from ptr727/ProjectTemplate's `main` branch via hub_fetch_run.py, rather than vendoring or pinning a copy.
 # A fetch failure fails the commit, and it never silently skips the gate.
+# `scripts/setup` installs pre-commit with `uv tool install pre-commit`, and enables the hook in a base clone outside a container.
+# To enable it by hand, run `python3 hub_fetch_run.py scripts/enable_hooks.py` once per clone, on the host for a bind-mounted checkout.
 repos:
   - repo: local
     hooks:
@@ -10,7 +12,7 @@ repos:
         entry: >-
           bash -c 'for tool in ruff mypy pyright; do [[ -x .venv/bin/$tool ]] || {
           echo "No .venv/bin/$tool in this checkout, and each linked worktree needs its own .venv." >&2;
-          echo "Run scripts/setup, or: uv venv --python 3.14 && uv pip install -r requirements-test.txt" >&2;
+          echo "Run scripts/setup. For these hooks alone, not pytest: uv venv --python 3.14 && uv pip install -r requirements-test.txt" >&2;
           exit 1; }; done'
         language: system
         pass_filenames: false
