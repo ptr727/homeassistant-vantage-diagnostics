@@ -9,7 +9,7 @@ It installs through the Home Assistant Marketplace as a custom repository.
 
 ## Build and Distribution <!-- omit from toc -->
 
-- **Source Code**: [GitHub][github-link] for source, issues, discussions, and CI/CD pipelines.
+- **Source Code**: [GitHub][github-link] for source, issues, and CI/CD pipelines.
 - **Versioned Releases**: [GitHub Releases][releases-link] for version-tagged source archives and the `vantage_diagnostics.zip` integration archive that the Marketplace installs.
 
 ### Build Status <!-- omit from toc -->
@@ -289,9 +289,8 @@ With several stock entries loaded, the setup flow asks which controller to add d
 ## Questions or Issues
 
 - **General questions**:
-  - Use the [Discussions][discussions-link] forum for general questions.
+  - File an issue in [Issues][issues-link].
 - **Bug reports**:
-  - Ask in the [Discussions][discussions-link] forum if you are not sure if it is a bug.
   - Check the existing [Issues][issues-link] tracker for known problems.
   - If the issue is unique and a bug, file it in [Issues][issues-link], and include all pertinent steps to reproduce the issue.
 
@@ -341,6 +340,8 @@ The third-party tools, libraries, and actions this project depends on.
 - [pytest-homeassistant-custom-component][pytest-homeassistant-custom-component-link]: Test harness for Home Assistant custom integrations.
 - [Qodo][qodo-link]: AI code review service.
 - [ruff][ruff-link]: Python linter and formatter.
+- [ShellCheck][shellcheck-link]: Shell script linter.
+- [shfmt][shfmt-link]: Shell script formatter.
 - [uv][uv-link]: Python package and project manager.
 
 ## License
@@ -361,7 +362,6 @@ Licensed under the [MIT License][license]\
 
 [actions-link]: https://github.com/ptr727/homeassistant-vantage-diagnostics/actions
 [commits-link]: https://github.com/ptr727/homeassistant-vantage-diagnostics/commits/main
-[discussions-link]: https://github.com/ptr727/homeassistant-vantage-diagnostics/discussions
 [github-link]: https://github.com/ptr727/homeassistant-vantage-diagnostics
 [issues-link]: https://github.com/ptr727/homeassistant-vantage-diagnostics/issues
 [releases-link]: https://github.com/ptr727/homeassistant-vantage-diagnostics/releases
@@ -407,5 +407,7 @@ Licensed under the [MIT License][license]\
 [pytest-link]: https://docs.pytest.org/
 [qodo-link]: https://www.qodo.ai/
 [ruff-link]: https://docs.astral.sh/ruff/
+[shellcheck-link]: https://www.shellcheck.net/
+[shfmt-link]: https://github.com/mvdan/sh
 [uv-link]: https://docs.astral.sh/uv/
 [vantage-integration-link]: https://github.com/loopj/home-assistant-vantage

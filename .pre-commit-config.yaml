@@ -2,6 +2,8 @@
 # Type checking also needs Home Assistant installed there to resolve the integration's imports.
 # The prose/EOL hooks fetch their scripts fresh from ptr727/ProjectTemplate's `main` branch via hub_fetch_run.py, rather than vendoring or pinning a copy.
 # A fetch failure fails the commit, and it never silently skips the gate.
+# Install pre-commit with `uv tool install pre-commit` once per host.
+# Enable the hook once per clone with `python3 hub_fetch_run.py scripts/enable_hooks.py`, or run scripts/setup, which does both in the base clone.
 repos:
   - repo: local
     hooks:
