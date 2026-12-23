@@ -21,6 +21,7 @@ When it fails on an auto-fixable issue, run `scripts/fix` and run lint again.
 This integration declares no `requirements` of its own.
 It runs on the `aiovantage` version the stock Vantage InFusion integration installs.
 The test requirements pin that version in `requirements-test.txt`.
+`scripts/setup` and each CI test leg apply the installed Home Assistant's `package_constraints.txt`, so its libraries run at the versions Home Assistant lists.
 
 Each script is wired as a VS Code task in [.vscode/tasks.json](.vscode/tasks.json) (**Command Palette -> Tasks: Run Task**):
 
