@@ -41,7 +41,12 @@ runs:
         set -Eeuo pipefail
         ha=$(jq -er '."ha-version"' <<<"$LEG")
         hacc=$(jq -er '."pytest-hacc-version"' <<<"$LEG")
-        uv pip install --python .venv/bin/python \
-          "homeassistant==$ha" \
-          "pytest-homeassistant-custom-component==$hacc"
+        packages=("homeassistant==$ha" "pytest-homeassistant-custom-component==$hacc")
+        uv pip install --python .venv/bin/python "${packages[@]}"
+        constraints=$(.venv/bin/python -c 'import homeassistant, pathlib; print(pathlib.Path(homeassistant.__file__).parent / "package_constraints.txt")')
+        if [[ ! -f "$constraints" ]]; then
+          echo "::error::Home Assistant $ha ships no constraints file at $constraints"
+          exit 1
+        fi
+        uv pip install --python .venv/bin/python --constraint "$constraints" "${packages[@]}"
         echo "Testing Home Assistant $ha with pytest-homeassistant-custom-component $hacc"

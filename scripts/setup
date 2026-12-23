@@ -56,6 +56,12 @@ fi
 source .venv/bin/activate
 uv pip install --requirement requirements.txt
 uv pip install --requirement requirements-test.txt
+constraints="$(python -c 'import homeassistant, pathlib; print(pathlib.Path(homeassistant.__file__).parent / "package_constraints.txt")')"
+if [[ ! -f "$constraints" ]]; then
+    echo "Home Assistant ships no constraints file at $constraints" >&2
+    exit 1
+fi
+uv pip install --constraint "$constraints" --requirement requirements-test.txt
 
 # Pre-install the frontend package HA expects.
 # HA otherwise installs it at runtime, which races the frontend component's setup and drops HA into recovery mode on first launch.
