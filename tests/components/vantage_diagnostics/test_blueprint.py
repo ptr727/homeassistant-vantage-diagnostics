@@ -17,7 +17,7 @@ from custom_components.vantage_diagnostics.const import (
 )
 from custom_components.vantage_diagnostics.entity import stock_device
 from homeassistant.components.automation.const import DOMAIN as AUTOMATION_DOMAIN
-from homeassistant.core import HomeAssistant
+from homeassistant.core import Event, HomeAssistant
 from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.setup import async_setup_component
 from homeassistant.util import dt as dt_util
@@ -56,9 +56,11 @@ def module_device(hass: HomeAssistant) -> dr.DeviceEntry:
     return device
 
 
-async def setup_blueprint(hass: HomeAssistant, **inputs: Any) -> list[Any]:
+async def setup_blueprint(
+    hass: HomeAssistant, **inputs: Any
+) -> list[Event[dict[str, Any]]]:
     """Set up an automation from the blueprint, whose action fires its variables as an event."""
-    notified = async_capture_events(hass, NOTIFIED)
+    notified: list[Event[dict[str, Any]]] = async_capture_events(hass, NOTIFIED)
     action = {
         "event": NOTIFIED,
         "event_data": {

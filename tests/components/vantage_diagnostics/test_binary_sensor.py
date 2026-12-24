@@ -433,9 +433,9 @@ async def test_read_status_unload_after_lookup(
 ) -> None:
     """Test that an unload landing in an enclosure's lookup stops the read."""
     runtime_data = runtime_of(init_integration)
-    enclosure = enclosure_lookup.return_value
+    enclosure: SimpleNamespace = enclosure_lookup.return_value
 
-    async def unload_during_lookup(*args: Any) -> list[Any]:
+    async def unload_during_lookup(*args: Any) -> SimpleNamespace:
         runtime_data.rpc.close()
         return enclosure
 

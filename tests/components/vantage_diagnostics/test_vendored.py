@@ -1,6 +1,7 @@
 """Tests for the vendored aiovantage diagnostic protocol code."""
 
 from collections.abc import Callable
+from typing import Any
 from unittest.mock import AsyncMock, MagicMock
 
 from aiovantage.events import EnhancedLogReceived
@@ -115,15 +116,16 @@ def test_entry_helpers() -> None:
 async def test_interface_calls() -> None:
     """Test that each wrapper sends its request through the config client."""
     client = MagicMock()
-    client.rpc = AsyncMock(return_value="reply")
+    reply: list[Any] = ["reply"]
+    client.rpc = AsyncMock(return_value=reply)
 
-    assert await DiagnosticInterface.get_event_log(client, master=2) == "reply"
+    assert await DiagnosticInterface.get_event_log(client, master=2) == reply
     client.rpc.assert_awaited_with(IDiagnostic, GetEventLog, NoParams(), master=2)
 
-    assert await DiagnosticInterface.get_sys_log(client) == "reply"
+    assert await DiagnosticInterface.get_sys_log(client) == reply
     client.rpc.assert_awaited_with(IDiagnostic, GetSysLog, NoParams(), master=None)
 
-    assert await DiagnosticInterface.get_modules(client, 3, master=2) == "reply"
+    assert await DiagnosticInterface.get_modules(client, 3, master=2) == reply
     client.rpc.assert_awaited_with(IDiagnostic, GetModules, 3, master=2)
 
     client.rpc.return_value = EventLogEntry(time_stamp="2026-01-02T03:04:05")
