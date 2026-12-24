@@ -91,7 +91,7 @@ async def async_setup_entry(
 
 
 # The base classes define available differently, which pyright cannot reconcile
-class VantageModuleSensorEntity(VantageModuleEntity, SensorEntity):  # pyright: ignore[reportIncompatibleVariableOverride]
+class VantageModuleSensorEntity(VantageModuleEntity, SensorEntity):  # pyright: ignore[reportIncompatibleVariableOverride] - Home Assistant's Entity.available is a cached_property
     """Sensor reporting one field of a module's status on its enclosure bus.
 
     It keeps the last value read while the module is off the bus.
@@ -111,7 +111,7 @@ class VantageModuleSensorEntity(VantageModuleEntity, SensorEntity):  # pyright: 
 
     @property
     @override
-    def native_value(self) -> str | int | None:  # pyright: ignore[reportIncompatibleVariableOverride]
+    def native_value(self) -> str | int | None:  # pyright: ignore[reportIncompatibleVariableOverride] - Home Assistant's SensorEntity.native_value is a cached_property
         # Unknown until the module is first read, or when the controller leaves the field out
         if (info := self._last_info) is None:
             return None
@@ -119,7 +119,7 @@ class VantageModuleSensorEntity(VantageModuleEntity, SensorEntity):  # pyright: 
         return self._value_fn(info)
 
 
-class VantageModuleLastFaultEntity(VantageDiagnosticsEntity, SensorEntity):  # pyright: ignore[reportIncompatibleVariableOverride]
+class VantageModuleLastFaultEntity(VantageDiagnosticsEntity, SensorEntity):  # pyright: ignore[reportIncompatibleVariableOverride] - Home Assistant's Entity.available is a cached_property
     """Sensor reporting when a module last faulted, with a short summary of the fault.
 
     The full report is in the fault event and the get_fault_report service, since it is too big for attributes.
@@ -139,7 +139,7 @@ class VantageModuleLastFaultEntity(VantageDiagnosticsEntity, SensorEntity):  # p
 
     @property
     @override
-    def native_value(self) -> dt.datetime | None:  # pyright: ignore[reportIncompatibleVariableOverride]
+    def native_value(self) -> dt.datetime | None:  # pyright: ignore[reportIncompatibleVariableOverride] - Home Assistant's SensorEntity.native_value is a cached_property
         # Unknown until the module first faults
         if (report := self._entry.runtime_data.fault_tracker.report(self._vid)) is None:
             return None
@@ -148,7 +148,7 @@ class VantageModuleLastFaultEntity(VantageDiagnosticsEntity, SensorEntity):  # p
 
     @property
     @override
-    def extra_state_attributes(self) -> dict[str, Any] | None:  # pyright: ignore[reportIncompatibleVariableOverride]
+    def extra_state_attributes(self) -> dict[str, Any] | None:  # pyright: ignore[reportIncompatibleVariableOverride] - Home Assistant's Entity.extra_state_attributes is a cached_property
         if (report := self._entry.runtime_data.fault_tracker.report(self._vid)) is None:
             return None
 
@@ -173,7 +173,7 @@ class VantageModuleLastFaultEntity(VantageDiagnosticsEntity, SensorEntity):  # p
         )
 
 
-class VantageControllerHostEntity(VantageDiagnosticsEntity, SensorEntity):  # pyright: ignore[reportIncompatibleVariableOverride]
+class VantageControllerHostEntity(VantageDiagnosticsEntity, SensorEntity):  # pyright: ignore[reportIncompatibleVariableOverride] - Home Assistant's Entity.available is a cached_property
     """Sensor reporting the host of the controller as configured, a name or an address."""
 
     def __init__(
@@ -184,7 +184,7 @@ class VantageControllerHostEntity(VantageDiagnosticsEntity, SensorEntity):  # py
         self._attr_native_value = entry.runtime_data.client.host
 
 
-class VantageControllerIpAddressEntity(VantageDiagnosticsEntity, SensorEntity):  # pyright: ignore[reportIncompatibleVariableOverride]
+class VantageControllerIpAddressEntity(VantageDiagnosticsEntity, SensorEntity):  # pyright: ignore[reportIncompatibleVariableOverride] - Home Assistant's Entity.available is a cached_property
     """Sensor reporting the address this integration's event stream connects to.
 
     It replaces the IP address sensor the stock integration removed.
@@ -199,5 +199,5 @@ class VantageControllerIpAddressEntity(VantageDiagnosticsEntity, SensorEntity): 
 
     @property
     @override
-    def native_value(self) -> str | None:  # pyright: ignore[reportIncompatibleVariableOverride]
+    def native_value(self) -> str | None:  # pyright: ignore[reportIncompatibleVariableOverride] - Home Assistant's SensorEntity.native_value is a cached_property
         return self._entry.runtime_data.ip_address

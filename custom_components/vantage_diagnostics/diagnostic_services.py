@@ -266,7 +266,7 @@ def async_register_response_service(
 
         return {key: items, "errors": list[JsonValueType](errors)}
 
-    hass.services.async_register(
+    hass.services.async_register(  # pyright: ignore[reportUnknownMemberType] - Home Assistant's ServiceRegistry.async_register has a partly untyped schema
         DOMAIN, service, handler, schema=schema, supports_response=SupportsResponse.ONLY
     )
 

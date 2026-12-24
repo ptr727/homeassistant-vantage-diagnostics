@@ -10,10 +10,6 @@ from aiovantage.errors import ClientConnectionError
 from aiovantage.events import Disconnected, ObjectAdded, Reconnected
 from freezegun.api import FrozenDateTimeFactory
 import pytest
-from pytest_homeassistant_custom_component.common import (
-    MockConfigEntry,
-    async_fire_time_changed,
-)
 
 from custom_components.vantage_diagnostics.aiovantage_diag import ModuleInfo
 from custom_components.vantage_diagnostics.const import (
@@ -44,7 +40,9 @@ from .conftest import (
     FakeClient,
     FakeEventStream,
     make_module,
+    runtime_of,
 )
+from .ha_common import MockConfigEntry, async_fire_time_changed
 
 ONLINE = [ModuleInfo(address=1, vid=MODULE_VID, errors=0)]
 
@@ -78,7 +76,7 @@ async def refresh(
         "custom_components.vantage_diagnostics.module_status.read_module_status",
         return_value=status,
     ):
-        await entry.runtime_data.module_status.async_refresh()
+        await runtime_of(entry).module_status.async_refresh()
     await hass.async_block_till_done()
 
 
@@ -196,7 +194,7 @@ async def test_missing_module_confirmed_by_second_read(
     freezer: FrozenDateTimeFactory,
 ) -> None:
     """Test that a module missing from a read is read again before it goes off."""
-    coordinator = init_integration.runtime_data.module_status
+    coordinator = runtime_of(init_integration).module_status
 
     # The poll misses it, so it's held online and the bus is read again shortly
     modules_read.return_value = []
@@ -229,7 +227,7 @@ async def test_module_back_before_confirming_read(
 ) -> None:
     """Test that a module back by the confirming read never shows off the bus."""
     seen: list[str | None] = []
-    coordinator = init_integration.runtime_data.module_status
+    coordinator = runtime_of(init_integration).module_status
     coordinator.async_add_listener(lambda: seen.append(state_of(hass)))
 
     modules_read.return_value = []
@@ -260,7 +258,7 @@ async def test_log_newer_than_read_wins(
         return ONLINE
 
     modules_read.side_effect = read_then_log
-    await init_integration.runtime_data.module_status.async_refresh()
+    await runtime_of(init_integration).module_status.async_refresh()
     await hass.async_block_till_done()
     assert state_of(hass) == STATE_OFF
 
@@ -304,7 +302,7 @@ async def test_poll_failure(
         "custom_components.vantage_diagnostics.module_status.read_module_status",
         side_effect=ClientConnectionError("Refused"),
     ):
-        await init_integration.runtime_data.module_status.async_refresh()
+        await runtime_of(init_integration).module_status.async_refresh()
     await hass.async_block_till_done()
 
     assert state_of(hass) == STATE_UNAVAILABLE
@@ -335,7 +333,7 @@ async def test_unavailable_while_stock_entry_not_loaded(
     """Test that the sensor is unavailable once the stock entry holds another client."""
     # No state change, which would reload the entry, so only the check is exercised
     vantage_entry.runtime_data = SimpleNamespace(client=FakeClient())
-    init_integration.runtime_data.module_status.async_update_listeners()
+    runtime_of(init_integration).module_status.async_update_listeners()
 
     assert state_of(hass) == STATE_UNAVAILABLE
 
@@ -419,8 +417,8 @@ async def test_unload_during_refresh_is_no_failure(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     """Test that a refresh the unload interrupts doesn't fail or log an error."""
-    coordinator = init_integration.runtime_data.module_status
-    init_integration.runtime_data.rpc.close()
+    coordinator = runtime_of(init_integration).module_status
+    runtime_of(init_integration).rpc.close()
 
     await refresh(
         hass, init_integration, ModuleStatus(failed={ENCLOSURE_VID: UNLOADED})
@@ -434,15 +432,15 @@ async def test_read_status_unload_after_lookup(
     init_integration: MockConfigEntry, enclosure_lookup: AsyncMock
 ) -> None:
     """Test that an unload landing in an enclosure's lookup stops the read."""
-    runtime_data = init_integration.runtime_data
-    enclosure = enclosure_lookup.return_value
+    runtime_data = runtime_of(init_integration)
+    enclosures: list[SimpleNamespace] = enclosure_lookup.return_value
 
-    async def unload_during_lookup(*args: Any) -> list[Any]:
+    async def unload_during_lookup(*args: Any) -> list[SimpleNamespace]:
         runtime_data.rpc.close()
-        return enclosure
+        return enclosures
 
     enclosure_lookup.side_effect = unload_during_lookup
-    runtime_data.object_names._cache.clear()  # noqa: SLF001
+    runtime_data.object_names.cache.clear()
     with patch(
         "custom_components.vantage_diagnostics.module_status.DiagnosticInterface.get_modules"
     ) as get_modules:
@@ -458,7 +456,7 @@ async def test_read_status_lookup_cancelled(
     init_integration: MockConfigEntry, enclosure_lookup: AsyncMock
 ) -> None:
     """Test that an enclosure whose lookup is in flight at unload is reported unloaded."""
-    runtime_data = init_integration.runtime_data
+    runtime_data = runtime_of(init_integration)
     looking_up = asyncio.Event()
     release = asyncio.Event()
 
@@ -468,7 +466,7 @@ async def test_read_status_lookup_cancelled(
         return []
 
     enclosure_lookup.side_effect = lookup_until_released
-    runtime_data.object_names._cache.clear()  # noqa: SLF001
+    runtime_data.object_names.cache.clear()
     read = asyncio.ensure_future(
         read_module_status(
             runtime_data.client, runtime_data.object_names, runtime_data.rpc
@@ -486,7 +484,7 @@ async def test_read_status_lookup_cancelled(
 
 async def test_read_status_interrupted(init_integration: MockConfigEntry) -> None:
     """Test that an enclosure whose read the unload interrupted is reported unloaded."""
-    runtime_data = init_integration.runtime_data
+    runtime_data = runtime_of(init_integration)
 
     async def unload_during_read(*args: Any, **kwargs: Any) -> list[Any]:
         runtime_data.rpc.close()
@@ -507,7 +505,7 @@ async def test_read_status_enclosure_without_position(
     init_integration: MockConfigEntry, enclosure_lookup: AsyncMock
 ) -> None:
     """Test that an enclosure whose position can't be read is reported."""
-    runtime_data = init_integration.runtime_data
+    runtime_data = runtime_of(init_integration)
     enclosure_lookup.return_value = [
         SimpleNamespace(
             vid=ENCLOSURE_VID, obj=SimpleNamespace(name="Enclosure 1", parent=None)
@@ -523,11 +521,11 @@ async def test_read_status_enclosure_without_position(
 
 
 async def test_read_status_peer_master_is_addressed(
-    init_integration: MockConfigEntry, modules_read: AsyncMock
+    init_integration: MockConfigEntry, client: FakeClient, modules_read: AsyncMock
 ) -> None:
     """Test that an enclosure on another master is read through that master."""
-    runtime_data = init_integration.runtime_data
-    runtime_data.client.modules.objects[0].master = 2
+    runtime_data = runtime_of(init_integration)
+    client.modules.objects[0].master = 2
 
     status = await read_module_status(
         runtime_data.client, runtime_data.object_names, runtime_data.rpc
@@ -588,7 +586,7 @@ async def test_event_stream_sensor_unavailable_while_stock_entry_not_loaded(
     """Test that the event stream sensor is unavailable once the stock entry holds another client."""
     # No state change, which would reload the entry, so only the check is exercised
     vantage_entry.runtime_data = SimpleNamespace(client=FakeClient())
-    async_dispatcher_send(hass, init_integration.runtime_data.signal_connection_changed)
+    async_dispatcher_send(hass, runtime_of(init_integration).signal_connection_changed)
     await hass.async_block_till_done()
 
     state = hass.states.get(event_stream_id(hass))

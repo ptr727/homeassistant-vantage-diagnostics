@@ -42,8 +42,8 @@ class ObjectNames:
         self._entry = entry
         self._vantage = vantage
         self._rpc = rpc
-        self._cache: dict[int, ObjectInfo] = {}
-        self._pending: dict[int, asyncio.Task[ObjectInfo]] = {}
+        self.cache: dict[int, ObjectInfo] = {}
+        self.pending: dict[int, asyncio.Task[ObjectInfo]] = {}
         self._generation = 0
         self._warned: set[int] = set()
 
@@ -52,8 +52,8 @@ class ObjectNames:
         # A lookup already in flight may have read the old configuration.
         # It still answers its callers, but it is no longer shared and its answer is not cached.
         self._generation += 1
-        self._pending.clear()
-        self._cache.clear()
+        self.pending.clear()
+        self.cache.clear()
         self._warned.clear()
 
     async def path(self, vid: int) -> list[str]:
@@ -81,21 +81,21 @@ class ObjectNames:
             return ObjectInfo(obj.name or f"VID {vid}", parent_vid(obj), position(obj))
 
         # Other objects, such as timers and enclosures, fetched once and cached
-        if (info := self._cache.get(vid)) is not None:
+        if (info := self.cache.get(vid)) is not None:
             return info
 
         if not self._rpc.usable:
             return ObjectInfo(f"VID {vid}", None, None)
 
         # Share a lookup already in flight rather than asking the controller again
-        if (pending := self._pending.get(vid)) is None:
+        if (pending := self.pending.get(vid)) is None:
             # Tied to the entry, so Home Assistant tracks it and an unload cancels it
             pending = self._entry.async_create_background_task(
                 self._hass,
                 self._fetch(vid, self._generation),
                 f"vantage_object_name_{vid}",
             )
-            self._pending[vid] = pending
+            self.pending[vid] = pending
             pending.add_done_callback(lambda done: self._lookup_done(vid, done))
 
         # Shielded, so a cancelled caller doesn't cancel the lookup the others share
@@ -109,8 +109,8 @@ class ObjectNames:
 
     def _lookup_done(self, vid: int, lookup: asyncio.Task[ObjectInfo]) -> None:
         # Unless clear() has since let a newer lookup of the same object take its place
-        if self._pending.get(vid) is lookup:
-            del self._pending[vid]
+        if self.pending.get(vid) is lookup:
+            del self.pending[vid]
 
     async def _fetch(self, vid: int, generation: int) -> ObjectInfo:
         try:
@@ -147,7 +147,7 @@ class ObjectNames:
         # Cache only what was read since the last clear()
         if generation == self._generation:
             self._warned.discard(vid)
-            self._cache[vid] = info
+            self.cache[vid] = info
         return info
 
 

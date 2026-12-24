@@ -7,9 +7,11 @@ from unittest.mock import AsyncMock
 
 from aiovantage.errors import ClientConnectionError
 import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from homeassistant.core import HomeAssistant
+
+from .conftest import runtime_of
+from .ha_common import MockConfigEntry
 
 pytestmark = pytest.mark.usefixtures("init_integration", "forget_setup_lookup")
 
@@ -25,7 +27,7 @@ async def test_clear_during_lookup(
     enclosure_lookup: AsyncMock,
 ) -> None:
     """Test that a lookup started before the names are cleared isn't cached."""
-    names = init_integration.runtime_data.object_names
+    names = runtime_of(init_integration).object_names
     answer = asyncio.Event()
     old, new = timer("Sunset"), timer("Dusk")
     replies = [old, new]
@@ -58,7 +60,7 @@ async def test_failed_lookup_names_by_vid_and_is_not_cached(
     init_integration: MockConfigEntry, enclosure_lookup: AsyncMock
 ) -> None:
     """Test that a failed lookup falls back to the VID, and tries again next time."""
-    names = init_integration.runtime_data.object_names
+    names = runtime_of(init_integration).object_names
     enclosure_lookup.side_effect = ClientConnectionError("Refused")
 
     assert await names.name(70) == "VID 70"
@@ -75,7 +77,7 @@ async def test_unexpected_error_warns_once(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     """Test that an error aiovantage doesn't wrap warns once per object."""
-    names = init_integration.runtime_data.object_names
+    names = runtime_of(init_integration).object_names
     enclosure_lookup.side_effect = ValueError("Bad XML")
 
     assert await names.name(70) == "VID 70"
@@ -88,7 +90,7 @@ async def test_reply_for_another_object_is_ignored(
     init_integration: MockConfigEntry, enclosure_lookup: AsyncMock
 ) -> None:
     """Test that a reply describing another object is not used for this one."""
-    names = init_integration.runtime_data.object_names
+    names = runtime_of(init_integration).object_names
     enclosure_lookup.return_value = [
         SimpleNamespace(vid=71, obj=SimpleNamespace(name="Other", parent=None))
     ]
@@ -100,7 +102,7 @@ async def test_empty_reply(
     init_integration: MockConfigEntry, enclosure_lookup: AsyncMock
 ) -> None:
     """Test that a lookup answering no object names it by VID."""
-    names = init_integration.runtime_data.object_names
+    names = runtime_of(init_integration).object_names
     enclosure_lookup.return_value = []
 
     assert await names.name(70) == "VID 70"
@@ -110,8 +112,8 @@ async def test_lookup_after_close(
     init_integration: MockConfigEntry, enclosure_lookup: AsyncMock
 ) -> None:
     """Test that nothing is looked up once the names are closed."""
-    names = init_integration.runtime_data.object_names
-    init_integration.runtime_data.rpc.close()
+    names = runtime_of(init_integration).object_names
+    runtime_of(init_integration).rpc.close()
 
     assert await names.name(70) == "VID 70"
     enclosure_lookup.assert_not_awaited()
@@ -123,7 +125,7 @@ async def test_cancelled_caller_does_not_cancel_the_shared_lookup(
     enclosure_lookup: AsyncMock,
 ) -> None:
     """Test that cancelling one caller leaves the lookup the others share running."""
-    names = init_integration.runtime_data.object_names
+    names = runtime_of(init_integration).object_names
     answer = asyncio.Event()
 
     async def lookup(*args: Any) -> list[Any]:
@@ -149,7 +151,7 @@ async def test_unload_cancels_pending_lookup(
     enclosure_lookup: AsyncMock,
 ) -> None:
     """Test that a caller waiting on a lookup the unload cancels gets the VID."""
-    names = init_integration.runtime_data.object_names
+    names = runtime_of(init_integration).object_names
 
     release = asyncio.Event()
 
@@ -162,7 +164,7 @@ async def test_unload_cancels_pending_lookup(
     await asyncio.sleep(0)
 
     # Home Assistant cancels the entry's background tasks at unload, which this stands in for
-    for lookup in list(names._pending.values()):  # noqa: SLF001
+    for lookup in list(names.pending.values()):
         lookup.cancel()
 
     assert await waiting == "VID 70"
@@ -175,7 +177,7 @@ async def test_typed_object_without_name(
     init_integration: MockConfigEntry, enclosure_lookup: AsyncMock
 ) -> None:
     """Test that a typed object with no name is named by VID."""
-    names = init_integration.runtime_data.object_names
+    names = runtime_of(init_integration).object_names
     enclosure_lookup.return_value = [
         SimpleNamespace(vid=70, obj=SimpleNamespace(name="", parent=None))
     ]
