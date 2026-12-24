@@ -7,7 +7,7 @@ import probatio as vol
 from homeassistant.config_entries import ConfigEntry, ConfigFlow, ConfigFlowResult
 from homeassistant.helpers.selector import (
     SelectOptionDict,
-    SelectSelector,  # pyright: ignore[reportUnknownVariableType] - Home Assistant's SelectSelector leaves Selector unparameterized
+    SelectSelector,  # pyright: ignore[reportUnknownVariableType] - Home Assistant's selector.SELECTORS registry returns a bare Selector
     SelectSelectorConfig,
 )
 

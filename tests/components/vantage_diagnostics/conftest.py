@@ -9,6 +9,7 @@ from unittest.mock import AsyncMock, MagicMock, PropertyMock, patch
 import pytest
 from xsdata.formats.dataclass.models.generics import AnyElement
 
+from custom_components.vantage_diagnostics.config_entry import VantageDiagnosticsData
 from custom_components.vantage_diagnostics.const import (
     CONF_VANTAGE_ENTRY_ID,
     DOMAIN,
@@ -30,6 +31,12 @@ KEYPAD_VID = 111
 CONTROLLER_VID = 112
 TASK_VID = 120
 MASTER_VID = 130
+
+
+def runtime_of(entry: MockConfigEntry) -> VantageDiagnosticsData:
+    """Return the companion entry's runtime data with its real type, where the mock entry has Any."""
+    data: VantageDiagnosticsData = entry.runtime_data
+    return data
 
 
 @pytest.fixture(autouse=True)

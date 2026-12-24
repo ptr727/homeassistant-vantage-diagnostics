@@ -49,6 +49,7 @@ from .conftest import (
     FakeController,
     FakeEventStream,
     last_fault_id,
+    runtime_of,
 )
 from .ha_common import MockConfigEntry, async_capture_events, async_fire_time_changed
 
@@ -441,7 +442,7 @@ async def test_program_write_raises_no_report(
 
     # A read while the module is still to be re-announced misses it, then its online log brings it back
     modules_read.return_value = []
-    await init_integration.runtime_data.module_status.async_refresh()
+    await runtime_of(init_integration).module_status.async_refresh()
     freezer.tick(timedelta(seconds=2))
     await bus_return(hass, stream_of(fake_stream), modules_read)
     freezer.tick(timedelta(seconds=OFFLINE_HOLD * 2))
@@ -957,7 +958,7 @@ async def test_program_write_past_the_confirming_read(
 ) -> None:
     """Test that a module a program write re-announces after the confirming read raises no report, since it is back within the hold."""
     faults = async_capture_events(hass, EVENT_MODULE_FAULT)
-    module_status = init_integration.runtime_data.module_status
+    module_status = runtime_of(init_integration).module_status
 
     # Missing from a read and from the confirming read 5 s later, so it is off the bus
     modules_read.return_value = []
@@ -986,7 +987,7 @@ async def test_hold_waits_out_an_unreadable_enclosure(
 ) -> None:
     """Test that a hold ending while the module's enclosure can't be read runs again, rather than dropping the fault."""
     faults = async_capture_events(hass, EVENT_MODULE_FAULT)
-    module_status = init_integration.runtime_data.module_status
+    module_status = runtime_of(init_integration).module_status
     dropped = dt_util.utcnow()
     await bus_drop(hass, stream_of(fake_stream), modules_read)
 
@@ -1019,7 +1020,7 @@ async def test_hold_waits_out_an_unreadable_enclosure(
 
 def module_status_module(entry: MockConfigEntry) -> Any:
     """Return the module the client holds."""
-    return next(iter(entry.runtime_data.client.modules))
+    return next(iter(runtime_of(entry).client.modules))
 
 
 async def test_module_off_the_bus_at_setup(

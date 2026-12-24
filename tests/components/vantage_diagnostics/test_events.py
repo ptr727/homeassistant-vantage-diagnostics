@@ -44,6 +44,7 @@ from .conftest import (
     MODULE_VID,
     TASK_VID,
     FakeEventStream,
+    runtime_of,
 )
 from .ha_common import MockConfigEntry, async_capture_events
 
@@ -361,7 +362,7 @@ async def test_path_stops_at_a_loop(
 ) -> None:
     """Test that a parent loop in the configuration ends the path."""
     client.objects[KEYPAD_VID].parent = SimpleNamespace(vid=BUTTON_VID, position=1)
-    names = init_integration.runtime_data.object_names
+    names = runtime_of(init_integration).object_names
 
     assert await names.path(BUTTON_VID) == ["Hall Button", "Hall Keypad"]
 

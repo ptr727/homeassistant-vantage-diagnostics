@@ -1,8 +1,5 @@
 """Tests for the Vantage Diagnostics config flow."""
 
-# A finished flow result always carries these keys, which the typed dict leaves optional
-# pyright: reportTypedDictNotRequiredAccess=false
-
 import pytest
 
 from custom_components.vantage_diagnostics.const import CONF_VANTAGE_ENTRY_ID, DOMAIN
@@ -25,8 +22,8 @@ async def test_no_vantage_integration(hass: HomeAssistant) -> None:
     """Test that the flow aborts when the stock integration has no entry at all."""
     result = await start_flow(hass)
 
-    assert result["type"] is FlowResultType.ABORT
-    assert result["reason"] == "no_vantage_entry"
+    assert result.get("type") is FlowResultType.ABORT
+    assert result.get("reason") == "no_vantage_entry"
 
 
 async def test_vantage_entry_not_loaded(
@@ -37,8 +34,8 @@ async def test_vantage_entry_not_loaded(
 
     result = await start_flow(hass)
 
-    assert result["type"] is FlowResultType.ABORT
-    assert result["reason"] == "no_vantage_entry"
+    assert result.get("type") is FlowResultType.ABORT
+    assert result.get("reason") == "no_vantage_entry"
 
 
 async def test_one_vantage_entry(
@@ -47,10 +44,11 @@ async def test_one_vantage_entry(
     """Test that the only loaded stock entry is chosen with no input."""
     result = await start_flow(hass)
 
-    assert result["type"] is FlowResultType.CREATE_ENTRY
-    assert result["title"] == "Vantage InFusion Diagnostics"
-    assert result["data"] == {CONF_VANTAGE_ENTRY_ID: vantage_entry.entry_id}
-    assert result["result"].unique_id == vantage_entry.entry_id
+    assert result.get("type") is FlowResultType.CREATE_ENTRY
+    assert result.get("title") == "Vantage InFusion Diagnostics"
+    assert result.get("data") == {CONF_VANTAGE_ENTRY_ID: vantage_entry.entry_id}
+    assert (created := result.get("result")) is not None
+    assert created.unique_id == vantage_entry.entry_id
 
 
 async def test_one_entry_per_controller(
@@ -65,8 +63,8 @@ async def test_one_entry_per_controller(
 
     result = await start_flow(hass)
 
-    assert result["type"] is FlowResultType.ABORT
-    assert result["reason"] == "already_configured"
+    assert result.get("type") is FlowResultType.ABORT
+    assert result.get("reason") == "already_configured"
 
 
 async def test_several_vantage_entries(
@@ -77,14 +75,14 @@ async def test_several_vantage_entries(
     hass.config_entries.async_update_entry(second, title="Second Controller")
 
     result = await start_flow(hass)
-    assert result["type"] is FlowResultType.FORM
-    assert result["step_id"] == "user"
+    assert result.get("type") is FlowResultType.FORM
+    assert result.get("step_id") == "user"
 
     result = await hass.config_entries.flow.async_configure(  # pyright: ignore[reportUnknownMemberType] - Home Assistant's FlowManager.async_configure takes a bare dict
         result["flow_id"], {CONF_VANTAGE_ENTRY_ID: second.entry_id}
     )
-    assert result["type"] is FlowResultType.CREATE_ENTRY
-    assert result["data"] == {CONF_VANTAGE_ENTRY_ID: second.entry_id}
+    assert result.get("type") is FlowResultType.CREATE_ENTRY
+    assert result.get("data") == {CONF_VANTAGE_ENTRY_ID: second.entry_id}
 
 
 async def test_choice_no_longer_loaded(
@@ -93,12 +91,12 @@ async def test_choice_no_longer_loaded(
     """Test that a stock entry unloaded while the form is open aborts the flow."""
     second = add_vantage_entry(hass, FakeClient())
     result = await start_flow(hass)
-    assert result["type"] is FlowResultType.FORM
+    assert result.get("type") is FlowResultType.FORM
 
     second.mock_state(hass, ConfigEntryState.NOT_LOADED)
     result = await hass.config_entries.flow.async_configure(  # pyright: ignore[reportUnknownMemberType] - Home Assistant's FlowManager.async_configure takes a bare dict
         result["flow_id"], {CONF_VANTAGE_ENTRY_ID: second.entry_id}
     )
 
-    assert result["type"] is FlowResultType.ABORT
-    assert result["reason"] == "no_vantage_entry"
+    assert result.get("type") is FlowResultType.ABORT
+    assert result.get("reason") == "no_vantage_entry"

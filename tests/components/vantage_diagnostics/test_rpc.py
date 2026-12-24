@@ -13,7 +13,7 @@ from custom_components.vantage_diagnostics.rpc import SharedRpc
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
 
-from .conftest import FakeClient, add_vantage_entry
+from .conftest import FakeClient, add_vantage_entry, runtime_of
 from .ha_common import MockConfigEntry
 
 
@@ -203,7 +203,7 @@ async def test_request_outlasting_the_stock_client_closes_its_connection(
     client: FakeClient,
 ) -> None:
     """Test that a request ending once the stock entry started unloading closes the client's connection."""
-    rpc = init_integration.runtime_data.rpc
+    rpc = runtime_of(init_integration).rpc
     started = asyncio.Event()
     release = asyncio.Event()
 
@@ -233,7 +233,7 @@ async def test_request_outlasting_this_entry_closes_the_released_connection(
     monkeypatch.setattr(
         "custom_components.vantage_diagnostics.rpc.SHUTDOWN_TIMEOUT", 0.01
     )
-    rpc = init_integration.runtime_data.rpc
+    rpc = runtime_of(init_integration).rpc
     started = asyncio.Event()
     release = asyncio.Event()
 
@@ -260,7 +260,7 @@ async def test_request_leaves_the_connection_open_while_the_stock_client_is_in_u
     init_integration: MockConfigEntry, client: FakeClient
 ) -> None:
     """Test that a request leaves the connection alone while the stock entry still uses its client."""
-    rpc = init_integration.runtime_data.rpc
+    rpc = runtime_of(init_integration).rpc
 
     async def request() -> str:
         return "reply"
@@ -273,7 +273,7 @@ async def test_connection_left_open_when_only_this_runner_shuts_down(
     init_integration: MockConfigEntry, client: FakeClient
 ) -> None:
     """Test that shutting this runner down leaves the stock client's connection alone."""
-    rpc = init_integration.runtime_data.rpc
+    rpc = runtime_of(init_integration).rpc
     started = asyncio.Event()
     release = asyncio.Event()
 
@@ -298,7 +298,7 @@ async def test_unload_awaits_a_request_in_flight(
     hass: HomeAssistant, init_integration: MockConfigEntry
 ) -> None:
     """Test that an entry unload waits for a request already sent."""
-    rpc = init_integration.runtime_data.rpc
+    rpc = runtime_of(init_integration).rpc
     started = asyncio.Event()
     release = asyncio.Event()
     finished = asyncio.Event()

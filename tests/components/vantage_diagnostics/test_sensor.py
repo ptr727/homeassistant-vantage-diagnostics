@@ -30,6 +30,7 @@ from .conftest import (
     FakeEventStream,
     FakeWriter,
     make_module,
+    runtime_of,
 )
 from .ha_common import MockConfigEntry
 
@@ -84,7 +85,7 @@ async def refresh(
         "custom_components.vantage_diagnostics.module_status.read_module_status",
         return_value=status,
     ):
-        await entry.runtime_data.module_status.async_refresh()
+        await runtime_of(entry).module_status.async_refresh()
     await hass.async_block_till_done()
 
 
@@ -318,7 +319,7 @@ async def test_host_sensor_unavailable_while_stock_entry_not_loaded(
     """Test that the host sensor is unavailable once the stock entry holds another client."""
     # No state change, which would reload the entry, so only the check is exercised
     vantage_entry.runtime_data = SimpleNamespace(client=FakeClient())
-    async_dispatcher_send(hass, init_integration.runtime_data.signal_connection_changed)
+    async_dispatcher_send(hass, runtime_of(init_integration).signal_connection_changed)
     await hass.async_block_till_done()
 
     assert state_of(hass, "host", MASTER_VID) == STATE_UNAVAILABLE
