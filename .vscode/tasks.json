@@ -16,14 +16,17 @@
         // A pyright-strict repo keeps `uv run pyright`.
         // A subdirectory listed in CI's `python-directories` input adapts "Python Types" to a command.
         // That command is the one the hub's `validate-task.yml` "Type check Python step" runs for that directory, at the commit this repository's caller workflow pins.
+        // A lint-only subdirectory keeps that command's directory and arguments, and runs the checker in the `uv run` form given below.
         // A build-profile directory in its pip form, a `requirements*.txt` with no `uv.lock`, keeps every task here, "Python Test" included.
         // It runs no `uv sync` and no project-scoped `uv run`, since either writes a `uv.lock`.
         // This repository keeps no "uv Sync" task, since "Setup: Install dev requirements" runs `scripts/setup`, which builds the environment under Home Assistant's constraints.
         // A pip-form directory declared in the validator's `python-directories` input runs ruff as `.venv/bin/python -m ruff` (`.venv\Scripts\python.exe` on Windows) where its environment installs ruff, matching CI.
         // Any other pip-form directory runs ruff as `uvx ruff@latest`.
         // Every pip-form directory runs pytest as `.venv/bin/python -m pytest` (`.venv\Scripts\python.exe` on Windows), and the type checker against `.venv`, per the python-codestyle Skill "Local development loop".
-        // A lint-only Scripts-profile subtree, with no [project], no [build-system], no `uv.lock`, and no `requirements*.txt`, runs every tool via `uvx <tool>` rather than `uv run <tool>`.
-        // The type-checker swap composes with it: `uvx mypy@latest` for a mypy repo, `uvx pyright@latest` otherwise.
+        // A lint-only Scripts-profile subtree, with no [project], no [build-system], no `uv.lock`, and no `requirements*.txt`, installs no project and runs no project-scoped `uv run`.
+        // Its ruff tasks run `uvx ruff@latest`.
+        // Its "Python Types" task runs `uv run --no-project --isolated --with mypy mypy`, since mypy is that profile's type checker.
+        // `uvx` ignores `.python-version` and takes the host's default Python, and this `uv run` form reads that file.
         // It omits "uv Sync" and "uv Upgrade", and "Python Test" runs the unittest command the repository's OPERATIONS.md gives rather than pytest, per the python-codestyle Skill "Two profiles".
         {
             "label": "ruff format",
