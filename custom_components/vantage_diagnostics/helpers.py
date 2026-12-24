@@ -22,7 +22,7 @@ def peer_address(connection: SocketConnection) -> str | None:
     It is the address actually in use, so it needs no DNS lookup of the configured host.
     """
     # The aiovantage connection keeps its socket private, and exposes only the host as configured
-    writer = connection._writer  # noqa: SLF001
+    writer = connection._writer  # noqa: SLF001  # pyright: ignore[reportPrivateUsage] - aiovantage exposes the socket only as BaseConnection._writer
     if writer is None:
         return None
 

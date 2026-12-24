@@ -52,7 +52,7 @@ PLATFORMS: list[Platform] = [Platform.BINARY_SENSOR, Platform.SENSOR]
 NAMES_CLEAR_DELAY = 35
 
 # The integration is only set up from config entries, never from YAML
-CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
+CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)  # pyright: ignore[reportUnknownVariableType, reportUnknownMemberType] - cv.config_entry_only_config_schema uses bare dict
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:

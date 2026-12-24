@@ -30,7 +30,8 @@ def trigger_message(data: dict[str, Any]) -> str:
 
     Recorded events can predate a field, or come from the earlier fork, so every field is optional.
     """
-    names = [_text(name) for name in (data.get("source_path") or [])[:2]]
+    source_path: list[object] = data.get("source_path") or []
+    names = [_text(name) for name in source_path[:2]]
     source = _object(
         (names[0] if names else "") or data.get("source_name"),
         data.get("source_id"),

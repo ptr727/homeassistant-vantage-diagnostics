@@ -7,9 +7,9 @@ from typing import Any
 from unittest.mock import AsyncMock, MagicMock, PropertyMock, patch
 
 import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry
 from xsdata.formats.dataclass.models.generics import AnyElement
 
+from custom_components.vantage_diagnostics.config_entry import VantageDiagnosticsData
 from custom_components.vantage_diagnostics.const import (
     CONF_VANTAGE_ENTRY_ID,
     DOMAIN,
@@ -20,6 +20,8 @@ from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_SSL, CONF_USERNAM
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr, entity_registry as er
 
+from .ha_common import MockConfigEntry
+
 HOST = "192.0.2.10"
 PEER = "192.0.2.20"
 MODULE_VID = 102
@@ -29,6 +31,12 @@ KEYPAD_VID = 111
 CONTROLLER_VID = 112
 TASK_VID = 120
 MASTER_VID = 130
+
+
+def runtime_of(entry: MockConfigEntry) -> VantageDiagnosticsData:
+    """Return the companion entry's runtime data with its real type, where the mock entry has Any."""
+    data: VantageDiagnosticsData = entry.runtime_data
+    return data
 
 
 @pytest.fixture(autouse=True)

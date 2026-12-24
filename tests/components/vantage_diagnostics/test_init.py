@@ -5,7 +5,6 @@ from types import SimpleNamespace
 from aiovantage.errors import ClientConnectionError, LoginFailedError
 from aiovantage.events import Connected, Disconnected, ObjectUpdated, Reconnected
 import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.vantage_diagnostics.const import (
     CONF_VANTAGE_ENTRY_ID,
@@ -20,7 +19,8 @@ from homeassistant.exceptions import ServiceValidationError
 from homeassistant.loader import IntegrationNotFound, async_get_integration
 from homeassistant.setup import async_setup_component
 
-from .conftest import HOST, FakeClient, FakeEventStream, add_vantage_entry
+from .conftest import HOST, FakeClient, FakeEventStream, add_vantage_entry, runtime_of
+from .ha_common import MockConfigEntry
 
 
 async def test_loads_without_vantage_integration(hass: HomeAssistant) -> None:
@@ -168,7 +168,7 @@ async def test_unload_closes_stream(
 ) -> None:
     """Test that an unload closes the stream and drops the subscriptions."""
     stream = fake_stream.instances[0]
-    rpc = init_integration.runtime_data.rpc
+    rpc = runtime_of(init_integration).rpc
 
     assert await hass.config_entries.async_unload(init_integration.entry_id)
 
@@ -214,7 +214,7 @@ async def test_stock_client_replaced_reloads_ours(
     await hass.async_block_till_done(wait_background_tasks=True)
 
     assert init_integration.state is ConfigEntryState.LOADED
-    assert init_integration.runtime_data.client is new_client
+    assert runtime_of(init_integration).client is new_client
     assert len(fake_stream.instances) == 2
 
     # The same client in the same state is no reason to reload
@@ -245,7 +245,7 @@ async def test_connection_events_set_availability(
 ) -> None:
     """Test that the connection events of the stream update the connected flag."""
     stream = fake_stream.instances[0]
-    runtime_data = init_integration.runtime_data
+    runtime_data = runtime_of(init_integration)
 
     stream.emit(Disconnected())
     assert not runtime_data.connected
@@ -262,13 +262,13 @@ async def test_names_cleared_after_reprogram(
     client: FakeClient,
 ) -> None:
     """Test that looked up names are forgotten after the controller is reprogrammed."""
-    names = init_integration.runtime_data.object_names
+    names = runtime_of(init_integration).object_names
     assert await names.name(201) == "Enclosure 1"
-    assert 201 in names._cache  # noqa: SLF001
+    assert 201 in names.cache
 
     # Another change is no reprogram
     client.masters.fire(ObjectUpdated(obj=SimpleNamespace(), attrs_changed=["name"]))
-    assert 201 in names._cache  # noqa: SLF001
+    assert 201 in names.cache
 
     sleeps: list[float] = []
 
@@ -284,7 +284,7 @@ async def test_names_cleared_after_reprogram(
         await hass.async_block_till_done(wait_background_tasks=True)
 
     assert sleeps
-    assert 201 not in names._cache  # noqa: SLF001
+    assert 201 not in names.cache
 
 
 @pytest.mark.parametrize(

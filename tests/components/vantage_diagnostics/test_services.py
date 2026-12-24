@@ -8,7 +8,6 @@ from unittest.mock import AsyncMock, patch
 from aiovantage.errors import ClientConnectionError, ClientResponseError
 import probatio as vol
 import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.vantage_diagnostics.aiovantage_diag import (
     EventLogEntry,
@@ -35,9 +34,11 @@ from .conftest import (
     MODULE_VID,
     TASK_VID,
     FakeClient,
-    FakeConnection,
+    FakeEventStream,
     add_vantage_entry,
+    runtime_of,
 )
+from .ha_common import MockConfigEntry
 
 pytestmark = pytest.mark.usefixtures("init_integration")
 
@@ -239,7 +240,7 @@ async def test_unload_during_read_reports_masters_not_read(
     hass: HomeAssistant, init_integration: MockConfigEntry
 ) -> None:
     """Test that the masters not yet read when the entry unloads are reported."""
-    rpc = init_integration.runtime_data.rpc
+    rpc = runtime_of(init_integration).rpc
 
     async def unload_during_read(client: Any, master: int | None = None) -> list[Any]:
         rpc.close()
@@ -263,7 +264,7 @@ async def test_unload_during_system_log_read(
     hass: HomeAssistant, init_integration: MockConfigEntry
 ) -> None:
     """Test that the system log service reports masters not read after an unload."""
-    rpc = init_integration.runtime_data.rpc
+    rpc = runtime_of(init_integration).rpc
 
     async def unload_during_read(client: Any, master: int | None = None) -> list[Any]:
         rpc.close()
@@ -370,7 +371,9 @@ async def test_module_status_failure_raises_translated_error(
 
 
 async def test_two_controllers_are_merged(
-    hass: HomeAssistant, init_integration: MockConfigEntry
+    hass: HomeAssistant,
+    init_integration: MockConfigEntry,
+    fake_stream: type[FakeEventStream],
 ) -> None:
     """Test that a call reads every loaded companion entry, like the fork did."""
     other_client = FakeClient()
@@ -382,18 +385,7 @@ async def test_two_controllers_are_merged(
         unique_id=other_stock.entry_id,
     )
     second.add_to_hass(hass)
-    with patch("custom_components.vantage_diagnostics.EventStream") as stream_cls:
-        stream_cls.return_value = type(
-            "S",
-            (),
-            {
-                "start": AsyncMock(
-                    return_value=FakeConnection(supports_enhanced_log=False)
-                ),
-                "stop": lambda self: None,
-                "subscribe": lambda self, *a: lambda: None,
-            },
-        )()
+    with patch.object(fake_stream, "supports_enhanced_log", False):
         await hass.config_entries.async_setup(second.entry_id)
         await hass.async_block_till_done()
 

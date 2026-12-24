@@ -1,5 +1,6 @@
 """Tests for the vendored aiovantage diagnostic protocol code."""
 
+from collections.abc import Callable
 from unittest.mock import AsyncMock, MagicMock
 
 from aiovantage.events import EnhancedLogReceived
@@ -79,13 +80,13 @@ def test_system_log_parse() -> None:
     ],
 )
 def test_subscribe_passes_only_matching_lines(
-    subscribe: object, log_type: str, line: str, parsed: object
+    subscribe: Callable[..., object], log_type: str, line: str, parsed: object
 ) -> None:
     """Test that a subscription turns on its log type and filters what it passes."""
     stream = MagicMock()
     callback = MagicMock()
 
-    unsubscribe = subscribe(stream, callback, peers=[2])  # type: ignore[operator]
+    unsubscribe = subscribe(stream, callback, peers=[2])
 
     args = stream.subscribe_enhanced_log.call_args
     assert args.args[1] == log_type
