@@ -1,7 +1,9 @@
 """Tests for setting up and unloading the Vantage Diagnostics integration."""
 
 from types import SimpleNamespace
+from typing import cast
 
+from aiovantage import Vantage
 from aiovantage.errors import ClientConnectionError, LoginFailedError
 from aiovantage.events import Connected, Disconnected, ObjectUpdated, Reconnected
 import pytest
@@ -21,6 +23,11 @@ from homeassistant.setup import async_setup_component
 
 from .conftest import HOST, FakeClient, FakeEventStream, add_vantage_entry, runtime_of
 from .ha_common import MockConfigEntry
+
+
+def state_of(entry: MockConfigEntry) -> ConfigEntryState:
+    """Return the entry's state, which mypy would otherwise keep narrowed to an earlier one."""
+    return entry.state
 
 
 async def test_loads_without_vantage_integration(hass: HomeAssistant) -> None:
@@ -198,7 +205,7 @@ async def test_stock_entry_reload_reloads_ours(
     vantage_entry.mock_state(hass, ConfigEntryState.LOADED)
     await hass.config_entries.async_reload(init_integration.entry_id)
     await hass.async_block_till_done(wait_background_tasks=True)
-    assert init_integration.state is ConfigEntryState.LOADED
+    assert state_of(init_integration) is ConfigEntryState.LOADED
 
 
 async def test_stock_client_replaced_reloads_ours(
@@ -214,7 +221,7 @@ async def test_stock_client_replaced_reloads_ours(
     await hass.async_block_till_done(wait_background_tasks=True)
 
     assert init_integration.state is ConfigEntryState.LOADED
-    assert runtime_of(init_integration).client is new_client
+    assert runtime_of(init_integration).client is cast(Vantage, new_client)
     assert len(fake_stream.instances) == 2
 
     # The same client in the same state is no reason to reload

@@ -7,16 +7,22 @@ addopts = ["-ra", "--cov=custom_components/vantage_diagnostics", "--cov-branch"]
 
 # The hub validate task type-checks with mypy wherever this section exists, and with no paths of its own.
 [tool.mypy]
-files = ["custom_components/vantage_diagnostics"]
+files = ["custom_components/vantage_diagnostics", "tests"]
+explicit_package_bases = true
 strict = true
 platform = "linux"
 follow_imports = "silent"
+
+[[tool.mypy.overrides]]
+module = ["pytest_homeassistant_custom_component.*"]
+follow_untyped_imports = true
 
 # Pyright is the CLI engine behind VS Code's Pylance extension, and the validate hook runs it too.
 [tool.pyright]
 include = ["custom_components/vantage_diagnostics", "tests"]
 extraPaths = ["./custom_components"]
 typeCheckingMode = "strict"
+enableTypeIgnoreComments = false
 pythonPlatform = "Linux"
 reportUnnecessaryComparison = "error"
 reportIncompatibleVariableOverride = "error"
