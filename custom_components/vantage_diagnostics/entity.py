@@ -99,7 +99,7 @@ class VantageDiagnosticsEntity(Entity):
 
     @property
     @override
-    def available(self) -> bool:  # pyright: ignore[reportIncompatibleVariableOverride]
+    def available(self) -> bool:  # pyright: ignore[reportIncompatibleVariableOverride] - Home Assistant's Entity.available is a cached_property
         # The stock integration must still hold the client this integration reads through
         return self._entry.runtime_data.stock_loaded(self.hass)
 
@@ -137,7 +137,7 @@ class VantageModuleEntity(
 
     @property
     @override
-    def available(self) -> bool:  # pyright: ignore[reportIncompatibleVariableOverride]
+    def available(self) -> bool:
         # The coordinator's last read must have succeeded and our event stream must be up.
         # The stock integration must also still hold the client the reads go through.
         runtime_data = self._entry.runtime_data

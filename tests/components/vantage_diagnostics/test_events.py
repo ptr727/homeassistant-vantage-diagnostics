@@ -7,10 +7,6 @@ from typing import Any
 from unittest.mock import patch
 
 import pytest
-from pytest_homeassistant_custom_component.common import (
-    MockConfigEntry,
-    async_capture_events,
-)
 
 from custom_components.vantage_diagnostics.aiovantage_diag import (
     SysLogType,
@@ -49,6 +45,7 @@ from .conftest import (
     TASK_VID,
     FakeEventStream,
 )
+from .ha_common import MockConfigEntry, async_capture_events
 
 pytestmark = pytest.mark.usefixtures("init_integration")
 

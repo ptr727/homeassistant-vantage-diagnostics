@@ -8,7 +8,6 @@ from unittest.mock import AsyncMock, patch
 from aiovantage.errors import ClientConnectionError, ClientResponseError
 import probatio as vol
 import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.vantage_diagnostics.aiovantage_diag import (
     EventLogEntry,
@@ -38,6 +37,7 @@ from .conftest import (
     FakeConnection,
     add_vantage_entry,
 )
+from .ha_common import MockConfigEntry
 
 pytestmark = pytest.mark.usefixtures("init_integration")
 
@@ -369,6 +369,21 @@ async def test_module_status_failure_raises_translated_error(
     assert err.value.translation_key == "get_module_status_failed"
 
 
+class LegacyStream:
+    """An event stream on a controller without enhanced logging."""
+
+    def __init__(self) -> None:
+        """Start on a connection that reports no enhanced logging."""
+        self.start = AsyncMock(return_value=FakeConnection(supports_enhanced_log=False))
+
+    def stop(self) -> None:
+        """Stop nothing."""
+
+    def subscribe(self, *_args: object) -> Callable[[], None]:
+        """Return an unsubscribe that does nothing."""
+        return lambda: None
+
+
 async def test_two_controllers_are_merged(
     hass: HomeAssistant, init_integration: MockConfigEntry
 ) -> None:
@@ -383,17 +398,7 @@ async def test_two_controllers_are_merged(
     )
     second.add_to_hass(hass)
     with patch("custom_components.vantage_diagnostics.EventStream") as stream_cls:
-        stream_cls.return_value = type(
-            "S",
-            (),
-            {
-                "start": AsyncMock(
-                    return_value=FakeConnection(supports_enhanced_log=False)
-                ),
-                "stop": lambda self: None,
-                "subscribe": lambda self, *a: lambda: None,
-            },
-        )()
+        stream_cls.return_value = LegacyStream()
         await hass.config_entries.async_setup(second.entry_id)
         await hass.async_block_till_done()
 

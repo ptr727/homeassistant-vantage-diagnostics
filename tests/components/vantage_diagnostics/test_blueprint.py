@@ -7,11 +7,6 @@ from typing import Any
 
 from freezegun.api import FrozenDateTimeFactory
 import pytest
-from pytest_homeassistant_custom_component.common import (
-    MockConfigEntry,
-    async_capture_events,
-    async_fire_time_changed,
-)
 
 from custom_components.vantage_diagnostics.const import (
     DOMAIN,
@@ -28,6 +23,7 @@ from homeassistant.setup import async_setup_component
 from homeassistant.util import dt as dt_util
 
 from .conftest import MASTER_VID, MODULE_VID, last_fault_id
+from .ha_common import MockConfigEntry, async_capture_events, async_fire_time_changed
 
 BLUEPRINT = (
     Path(__file__).parents[3]

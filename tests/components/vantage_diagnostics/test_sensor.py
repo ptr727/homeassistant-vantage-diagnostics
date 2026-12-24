@@ -8,7 +8,6 @@ from unittest.mock import AsyncMock, patch
 from aiovantage.events import Disconnected, ObjectAdded, Reconnected
 from freezegun.api import FrozenDateTimeFactory
 import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.vantage_diagnostics.aiovantage_diag import ModuleInfo
 from custom_components.vantage_diagnostics.const import DOMAIN
@@ -32,6 +31,7 @@ from .conftest import (
     FakeWriter,
     make_module,
 )
+from .ha_common import MockConfigEntry
 
 MODULE_SENSORS = (
     "hardware_model",

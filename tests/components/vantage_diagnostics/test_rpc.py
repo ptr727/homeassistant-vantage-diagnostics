@@ -6,7 +6,6 @@ from typing import cast
 from aiovantage import Vantage
 from aiovantage.errors import ClientConnectionError
 import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.vantage_diagnostics.config_entry import close_released_connection
 from custom_components.vantage_diagnostics.const import UNLOADED
@@ -15,6 +14,7 @@ from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
 
 from .conftest import FakeClient, add_vantage_entry
+from .ha_common import MockConfigEntry
 
 
 def keep_open() -> None:

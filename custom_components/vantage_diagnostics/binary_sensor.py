@@ -40,7 +40,7 @@ async def async_setup_entry(
 
 
 # The base classes define available differently, which pyright cannot reconcile
-class VantageModuleConnectivityEntity(VantageModuleEntity, BinarySensorEntity):  # pyright: ignore[reportIncompatibleVariableOverride]
+class VantageModuleConnectivityEntity(VantageModuleEntity, BinarySensorEntity):  # pyright: ignore[reportIncompatibleVariableOverride] - Home Assistant's Entity.available is a cached_property
     """Binary sensor reporting whether a module responds on its enclosure bus.
 
     A module drops off the bus when it loses power, eg. when its breaker trips.
@@ -59,13 +59,13 @@ class VantageModuleConnectivityEntity(VantageModuleEntity, BinarySensorEntity): 
 
     @property
     @override
-    def is_on(self) -> bool | None:  # pyright: ignore[reportIncompatibleVariableOverride]
+    def is_on(self) -> bool | None:  # pyright: ignore[reportIncompatibleVariableOverride] - Home Assistant's BinarySensorEntity.is_on is a cached_property
         # None when the module's enclosure couldn't be read
         return self.coordinator.data.is_online(self.obj)
 
     @property
     @override
-    def extra_state_attributes(self) -> dict[str, Any] | None:  # pyright: ignore[reportIncompatibleVariableOverride]
+    def extra_state_attributes(self) -> dict[str, Any] | None:  # pyright: ignore[reportIncompatibleVariableOverride] - Home Assistant's Entity.extra_state_attributes is a cached_property
         if (info := self._last_info) is None:
             return None
 
@@ -73,7 +73,7 @@ class VantageModuleConnectivityEntity(VantageModuleEntity, BinarySensorEntity): 
         return {"address": info.address, "errors": info.errors}
 
 
-class VantageEventStreamEntity(VantageDiagnosticsEntity, BinarySensorEntity):  # pyright: ignore[reportIncompatibleVariableOverride]
+class VantageEventStreamEntity(VantageDiagnosticsEntity, BinarySensorEntity):  # pyright: ignore[reportIncompatibleVariableOverride] - Home Assistant's Entity.available is a cached_property
     """Binary sensor reporting whether this integration's own event stream is connected.
 
     The stream is a Host Command session apart from the stock integration's.
@@ -90,5 +90,5 @@ class VantageEventStreamEntity(VantageDiagnosticsEntity, BinarySensorEntity):  #
 
     @property
     @override
-    def is_on(self) -> bool:  # pyright: ignore[reportIncompatibleVariableOverride]
+    def is_on(self) -> bool:  # pyright: ignore[reportIncompatibleVariableOverride] - Home Assistant's BinarySensorEntity.is_on is a cached_property
         return self._entry.runtime_data.connected

@@ -5,7 +5,6 @@ from types import SimpleNamespace
 from aiovantage.errors import ClientConnectionError, LoginFailedError
 from aiovantage.events import Connected, Disconnected, ObjectUpdated, Reconnected
 import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.vantage_diagnostics.const import (
     CONF_VANTAGE_ENTRY_ID,
@@ -21,6 +20,7 @@ from homeassistant.loader import IntegrationNotFound, async_get_integration
 from homeassistant.setup import async_setup_component
 
 from .conftest import HOST, FakeClient, FakeEventStream, add_vantage_entry
+from .ha_common import MockConfigEntry
 
 
 async def test_loads_without_vantage_integration(hass: HomeAssistant) -> None:

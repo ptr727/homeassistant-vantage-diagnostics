@@ -7,9 +7,10 @@ from unittest.mock import AsyncMock
 
 from aiovantage.errors import ClientConnectionError
 import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from homeassistant.core import HomeAssistant
+
+from .ha_common import MockConfigEntry
 
 pytestmark = pytest.mark.usefixtures("init_integration", "forget_setup_lookup")
 

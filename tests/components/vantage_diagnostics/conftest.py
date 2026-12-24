@@ -7,7 +7,6 @@ from typing import Any
 from unittest.mock import AsyncMock, MagicMock, PropertyMock, patch
 
 import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry
 from xsdata.formats.dataclass.models.generics import AnyElement
 
 from custom_components.vantage_diagnostics.const import (
@@ -19,6 +18,8 @@ from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_SSL, CONF_USERNAME
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr, entity_registry as er
+
+from .ha_common import MockConfigEntry
 
 HOST = "192.0.2.10"
 PEER = "192.0.2.20"

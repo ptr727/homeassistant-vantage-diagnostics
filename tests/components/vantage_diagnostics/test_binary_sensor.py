@@ -10,10 +10,6 @@ from aiovantage.errors import ClientConnectionError
 from aiovantage.events import Disconnected, ObjectAdded, Reconnected
 from freezegun.api import FrozenDateTimeFactory
 import pytest
-from pytest_homeassistant_custom_component.common import (
-    MockConfigEntry,
-    async_fire_time_changed,
-)
 
 from custom_components.vantage_diagnostics.aiovantage_diag import ModuleInfo
 from custom_components.vantage_diagnostics.const import (
@@ -45,6 +41,7 @@ from .conftest import (
     FakeEventStream,
     make_module,
 )
+from .ha_common import MockConfigEntry, async_fire_time_changed
 
 ONLINE = [ModuleInfo(address=1, vid=MODULE_VID, errors=0)]
 

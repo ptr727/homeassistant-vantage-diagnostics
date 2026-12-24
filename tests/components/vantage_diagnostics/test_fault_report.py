@@ -12,11 +12,6 @@ from aiovantage.errors import ClientError
 from aiovantage.events import ObjectUpdated
 from freezegun.api import FrozenDateTimeFactory
 import pytest
-from pytest_homeassistant_custom_component.common import (
-    MockConfigEntry,
-    async_capture_events,
-    async_fire_time_changed,
-)
 
 from custom_components.vantage_diagnostics.aiovantage_diag import (
     EventLogEntry,
@@ -55,6 +50,7 @@ from .conftest import (
     FakeEventStream,
     last_fault_id,
 )
+from .ha_common import MockConfigEntry, async_capture_events, async_fire_time_changed
 
 ALERT_TASK_VID = 140
 TEMPERATURE_VID = 401
@@ -147,9 +143,13 @@ def history() -> list[EventLogEntry]:
 @pytest.fixture(autouse=True)
 def history_read(history: list[EventLogEntry]) -> Generator[AsyncMock]:
     """Answer the trigger history read with the test's history."""
+
+    def read(*_args: object, **_kwargs: object) -> list[EventLogEntry]:
+        return list(history)
+
     with patch(
         "custom_components.vantage_diagnostics.diagnostic_services.DiagnosticInterface.get_event_log",
-        side_effect=lambda *args, **kwargs: list(history),
+        side_effect=read,
     ) as get_event_log:
         yield get_event_log
 
@@ -912,7 +912,7 @@ async def test_cut_short_report_fires_at_setup(
     hass_storage: dict[str, Any],
 ) -> None:
     """Test that a report whose history read a restart cut short is read and fired once the entry loads."""
-    stored = {
+    stored: dict[str, object] = {
         "host": HOST,
         "module_id": MODULE_VID,
         "module_name": "Module 1",

@@ -16,10 +16,12 @@ follow_imports = "silent"
 [tool.pyright]
 include = ["custom_components/vantage_diagnostics", "tests"]
 extraPaths = ["./custom_components"]
-typeCheckingMode = "basic"
+typeCheckingMode = "strict"
 pythonPlatform = "Linux"
 reportUnnecessaryComparison = "error"
 reportIncompatibleVariableOverride = "error"
+# An ignore that suppresses nothing fails, so an exception goes away once upstream types the symbol.
+reportUnnecessaryTypeIgnoreComment = "error"
 
 # Based on https://github.com/home-assistant/core/blob/dev/pyproject.toml
 # Adjusted for a custom_components/ layout instead of homeassistant/components/.
