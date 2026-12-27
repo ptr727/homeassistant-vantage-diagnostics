@@ -288,9 +288,8 @@ With several stock entries loaded, the setup flow asks which controller to add d
 
 ## Questions or Issues
 
-- **General questions**:
-  - File an issue in [Issues][issues-link].
 - **Bug reports**:
+  - This repository takes bug reports only. See [`CONTRIBUTING.md`][contributing] for what a report needs.
   - Check the existing [Issues][issues-link] tracker for known problems.
   - If the issue is unique and a bug, file it in [Issues][issues-link], and include all pertinent steps to reproduce the issue.
 
@@ -301,6 +300,8 @@ See [`OPERATIONS.md`][operations] for the checks to run before pushing.
 
 ## Contributing
 
+- **Who contributes**:
+  - Only a collaborator, or one of the repository's own bots, opens a pull request, per [`CONTRIBUTING.md`][contributing].
 - **Branching workflow**:
   - Feature branch to `develop` via squash merge, and `develop` to `main` via merge commit.
   - See [`WORKFLOW.md`][workflow] and [`OPERATIONS.md`][operations] for the release flow.
@@ -371,6 +372,7 @@ Licensed under the [MIT License][license]\
 [audit]: ./AUDIT.md
 [blueprint-module-fault]: ./blueprints/automation/vantage_diagnostics/vantage_module_fault.md
 [codestyle]: ./CODESTYLE.md
+[contributing]: ./CONTRIBUTING.md
 [devcontainer]: ./DEVCONTAINER.md
 [editorconfig]: ./.editorconfig
 [history]: ./HISTORY.md
