@@ -292,6 +292,7 @@ With several stock entries loaded, the setup flow asks which controller to add d
   - This repository takes bug reports only. See [`CONTRIBUTING.md`][contributing] for what a report needs.
   - Check the existing [Issues][issues-link] tracker for known problems.
   - If the issue is unique and a bug, file it in [Issues][issues-link], and include all pertinent steps to reproduce the issue.
+  - Attach a debug log to the report. Open **Settings -> Devices & services**, select this integration, and select **Enable debug logging** in its three-dot menu. Reproduce the issue, select **Disable debug logging** in the same menu, and download the log. The log can hold controller addresses and the names in your Vantage project, so remove private details before you post it.
 
 ## Development Environment Setup
 
