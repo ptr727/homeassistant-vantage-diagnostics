@@ -72,7 +72,7 @@ async def test_several_vantage_entries(
 ) -> None:
     """Test that the flow asks which of several loaded stock entries to follow."""
     second = add_vantage_entry(hass, FakeClient())
-    hass.config_entries.async_update_entry(second, title="Second Controller")
+    hass.config_entries.async_update_entry(second, title="Second Controller")  # pyright: ignore[reportUnknownMemberType] - Home Assistant's async_update_entry has a partly unknown UNDEFINED default
 
     result = await start_flow(hass)
     assert result.get("type") is FlowResultType.FORM

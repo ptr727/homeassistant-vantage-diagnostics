@@ -240,7 +240,7 @@ async def test_module_added_later_gets_sensors(
     vantage_entry: MockConfigEntry,
 ) -> None:
     """Test that a module the stock integration learns of later gets its sensors."""
-    dr.async_get(hass).async_get_or_create(
+    dr.async_get(hass).async_get_or_create(  # pyright: ignore[reportUnknownMemberType] - Home Assistant's async_get_or_create has a partly unknown UNDEFINED default
         config_entry_id=vantage_entry.entry_id,
         identifiers={("vantage", "103")},
         name="Module 2",

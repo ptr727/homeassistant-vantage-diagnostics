@@ -139,7 +139,7 @@ class ModuleStatusCoordinator(DataUpdateCoordinator[ModuleStatus]):
         rpc: SharedRpc,
     ) -> None:
         """Initialize the coordinator."""
-        super().__init__(
+        super().__init__(  # pyright: ignore[reportUnknownMemberType] - Home Assistant's DataUpdateCoordinator.__init__ has a partly unknown UNDEFINED default
             hass,
             LOGGER,
             config_entry=entry,

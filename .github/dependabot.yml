@@ -67,11 +67,9 @@ updates:
     ignore:
       # The Home Assistant version is owned by check-ha-version.yml and by the homeassistant field in hacs.json, not Dependabot.
       - dependency-name: "homeassistant"
-      # The pytest-homeassistant-custom-component package pins a specific HA version.
+      # The pytest-homeassistant package pins the Home Assistant release of its own version.
       # It moves in lockstep with .github/ha-test-versions.json via check-ha-version.yml.
-      - dependency-name: "pytest-homeassistant-custom-component"
-      # The pytest-homeassistant-custom-component package also pins pytest-cov, so widening this constraint independently can break resolution.
-      - dependency-name: "pytest-cov"
+      - dependency-name: "pytest-homeassistant"
       # The aiovantage pin stands in for the version the stock integration installs.
       # It moves only when that integration's pin does.
       - dependency-name: "aiovantage"
@@ -91,7 +89,6 @@ updates:
           - "mypy"
     ignore:
       - dependency-name: "homeassistant"
-      - dependency-name: "pytest-homeassistant-custom-component"
-      - dependency-name: "pytest-cov"
+      - dependency-name: "pytest-homeassistant"
       # The aiovantage pin stands in for the version the stock integration installs.
       - dependency-name: "aiovantage"
