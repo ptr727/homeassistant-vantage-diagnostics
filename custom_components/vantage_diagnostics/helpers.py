@@ -2,9 +2,17 @@
 
 import asyncio
 from enum import IntEnum
-from typing import Protocol
+from typing import TYPE_CHECKING, Protocol
+
+from homeassistant.util.json import JsonValueType
 
 from .const import DOMAIN
+
+# These import aiovantage, and this module has to load without it
+if TYPE_CHECKING:
+    from aiovantage.objects import SystemObject
+
+    from .aiovantage_diag import ModuleInfo
 
 STORAGE_VERSION = 1
 
@@ -42,6 +50,22 @@ def peer_address(connection: SocketConnection) -> str | None:
 def parent_vid(obj: object) -> int | None:
     """Return the VID of an object's parent, eg. a module's enclosure or a load's module."""
     return getattr(getattr(obj, "parent", None), "vid", None)
+
+
+def module_fields(
+    module: SystemObject, online: bool | None, info: ModuleInfo | None
+) -> dict[str, JsonValueType]:
+    """Describe a module and its bus status, with None for what isn't known."""
+    return {
+        "module_id": module.vid,
+        # None when the module's enclosure couldn't be read
+        "online": online,
+        "address": info.address if info else None,
+        "model": info.model if info else None,
+        "revision": info.revision if info else None,
+        "version": info.version if info else None,
+        "errors": info.errors if info else None,
+    }
 
 
 def position(obj: object) -> int | None:

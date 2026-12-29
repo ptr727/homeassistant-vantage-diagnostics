@@ -33,6 +33,7 @@ It installs through the Home Assistant Marketplace as a custom repository.
   - `vantage_module_fault` is `vantage_diagnostics_module_fault`.
   - `vantage_module_recovered` is `vantage_diagnostics_module_recovered`.
 - **Breaking**: re-import the **Vantage module fault** blueprint, since the earlier version listens for the old names.
+- A diagnostics download for bug reports, without the controller's address or the names in your Vantage project.
 - Home Assistant 2026.11 is the minimum version.
 - Adding this integration before the Vantage InFusion one says to set that one up first, where it failed with an unknown error.
 - The logbook no longer describes trigger and system log events recorded under the old names.
@@ -290,7 +291,8 @@ With several stock entries loaded, the setup flow asks which controller to add d
   - This repository takes bug reports only. See [`CONTRIBUTING.md`][contributing] for what a report needs.
   - Check the existing [Issues][issues-link] tracker for known problems.
   - If the issue is unique and a bug, file it in [Issues][issues-link], and include all pertinent steps to reproduce the issue.
-  - Attach a debug log to the report. Open **Settings -> Devices & services**, select this integration, and select **Enable debug logging** in its three-dot menu. Reproduce the issue, select **Disable debug logging** in the same menu, and download the log. The log can hold controller addresses and the names in your Vantage project, so remove private details before you post it.
+  - Attach the diagnostics file to the report. Open **Settings -> Devices & services**, select this integration, and select **Download diagnostics** in the three-dot menu of its entry. The file leaves out the controller's address and the names in your Vantage project, and identifies each object by its Vantage ID (VID).
+  - Attach a debug log as well when the problem can be reproduced. Open **Settings -> Devices & services**, select this integration, and select **Enable debug logging** in its three-dot menu. Reproduce the issue, select **Disable debug logging** in the same menu, and download the log. The log can hold controller addresses and the names in your Vantage project, so remove private details before you post it.
 
 ## Development Environment Setup
 

@@ -1,6 +1,7 @@
 """Tests for a Home Assistant without the stock integration, and so without aiovantage."""
 
 from collections.abc import Generator
+from importlib.metadata import PackageNotFoundError
 import sys
 from typing import Any
 from unittest.mock import patch
@@ -19,7 +20,7 @@ from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.setup import async_setup_component
 
 from .conftest import FakeClient, add_vantage_entry
-from .ha_common import MockConfigEntry
+from .ha_common import MockConfigEntry, get_diagnostics
 
 PACKAGE = f"custom_components.{DOMAIN}"
 
@@ -100,3 +101,17 @@ async def test_other_import_error_is_not_blamed_on_the_stock_integration(
         assert not await async_setup_component(hass, DOMAIN, {})
 
     assert "Vantage InFusion" not in (entry.reason or "")
+
+
+async def test_entry_has_a_diagnostics_download(
+    hass: HomeAssistant, hass_client: Any, entry: MockConfigEntry
+) -> None:
+    """Test that the download says aiovantage is missing, the likely cause of the report."""
+    assert not await hass.config_entries.async_setup(entry.entry_id)
+
+    # Loads the platform, which imports the name patched next
+    await get_diagnostics(hass, hass_client, entry)
+    with patch(f"{PACKAGE}.diagnostics.version", side_effect=PackageNotFoundError):
+        data = await get_diagnostics(hass, hass_client, entry)
+
+    assert data == {"entry_state": "setup_error", "aiovantage": None}

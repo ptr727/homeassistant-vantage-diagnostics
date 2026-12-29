@@ -139,6 +139,7 @@ async def async_start_entry(
         ) from err
 
     entry.runtime_data.ip_address = peer_address(connection)
+    entry.runtime_data.enhanced_log = connection.supports_enhanced_log
     fault_tracker.async_start()
 
     # Both are only streamed through the enhanced log

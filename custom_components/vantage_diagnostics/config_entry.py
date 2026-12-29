@@ -73,6 +73,9 @@ class VantageDiagnosticsData:
     module_status: ModuleStatusCoordinator
     fault_tracker: FaultTracker
     connected: bool = True
+    enhanced_log: bool = False
+    """Whether the controller's firmware streams the trigger and system log events."""
+
     ip_address: str | None = None
     """The address the event stream's socket connects to, kept while the stream is down."""
 
