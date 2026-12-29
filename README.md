@@ -312,7 +312,8 @@ The Marketplace is built into Home Assistant 2026.11 and later, where it replace
 
 ## Configuration
 
-This integration has no configuration of its own.
+After you install it and restart Home Assistant, add **Vantage Diagnostics** under **Settings -> Devices & Services -> Add Integration**.
+It has no configuration of its own.
 It takes the connection settings of the stock Vantage InFusion integration, which must be set up and loaded before you add this one.
 With several stock entries loaded, the setup flow asks which controller to add diagnostics to.
 
@@ -363,9 +364,10 @@ sequence:
 | Adding it says to set up the Vantage InFusion integration first | Set up that integration and wait until it shows as loaded, then add this one again |
 | The entry says to install or update the Vantage InFusion integration | That integration is missing or too old. Install or update it, then restart Home Assistant |
 | The entry says the Vantage InFusion entry was removed | Delete this entry, then add it again to attach it to the new one |
-| The module entities are unavailable | Check the **Event stream** sensor. While it is off the controller is unreachable, and it reconnects by itself. While it is on, no enclosure could be read, and the Home Assistant log names the error |
+| Every entity is unavailable, the **Event stream** sensor included | The entry could not set up, and it retries by itself. Its line under **Settings -> Devices & Services** says why, such as the Vantage InFusion integration not being loaded or the controller not answering |
+| Only the module entities are unavailable | Check the **Event stream** sensor. While it is off the controller is unreachable, and it reconnects by itself. While it is on, no enclosure could be read, and the Home Assistant log names the error |
 | No trigger or system log events fire | The controller's firmware may lack the enhanced log. The diagnostics file shows this as `enhanced_log: false` |
-| A name reads `VID` and a number | The object's name could not be read from the controller, and the Home Assistant log has a warning with the reason |
+| A name reads `VID` and a number | The object has no name, or the controller did not answer when it was asked. A name that could not be read is asked for again the next time it is needed |
 | An automation stopped firing after an update to 0.2 | The events have new names, listed in the [Release History][history]. Re-import the blueprint if you use it |
 
 ## Removal
