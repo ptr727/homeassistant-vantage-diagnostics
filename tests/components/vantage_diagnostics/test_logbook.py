@@ -67,7 +67,7 @@ async def test_trigger_in_source_entity_logbook(
     hass.bus.async_fire(
         EVENT_TRIGGER,
         {
-            "trigger_type": "unknown",
+            "trigger_type": "timer",
             "source_name": "Other",
             "source_path": ["Other"],
             "task_name": "Lamp",
@@ -78,7 +78,7 @@ async def test_trigger_in_source_entity_logbook(
     everything = await logbook_entries(hass, hass_ws_client)
     assert [entry["message"] for entry in everything] == [
         "Hall Button on Hall Keypad started task Lamp (button down)",
-        "Other started task Lamp",
+        "Other started task Lamp (timer)",
     ]
     assert everything[0]["entity_id"] == source_entity.entity_id
 

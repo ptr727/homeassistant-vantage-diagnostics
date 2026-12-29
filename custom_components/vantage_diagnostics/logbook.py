@@ -19,10 +19,8 @@ def trigger_message(data: dict[str, Any]) -> str:
     if parents := data["source_path"][1:]:
         source = f"{source} on {parents[0]}"
 
-    message = f"{source} started task {data['task_name']}"
-    if (trigger_type := data["trigger_type"]) != "unknown":
-        message = f"{message} ({trigger_type.replace('_', ' ')})"
-    return message
+    trigger_type = data["trigger_type"].replace("_", " ")
+    return f"{source} started task {data['task_name']} ({trigger_type})"
 
 
 @callback

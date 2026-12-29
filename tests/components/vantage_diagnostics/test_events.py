@@ -428,7 +428,6 @@ async def test_logbook_trigger(hass: HomeAssistant) -> None:
 @pytest.mark.parametrize(
     ("data", "message"),
     [
-        ({"trigger_type": "unknown"}, "Hall Button on Hall Keypad started task Lamp"),
         (
             {"trigger_type": "unknown_99"},
             "Hall Button on Hall Keypad started task Lamp (unknown 99)",
