@@ -13,7 +13,7 @@ from homeassistant.helpers.importlib import async_import_module
 from homeassistant.helpers.storage import Store
 from homeassistant.helpers.typing import ConfigType
 
-from .const import DOMAIN, PLATFORMS
+from .const import DOMAIN, LOGGER, PLATFORMS
 from .helpers import STORAGE_VERSION, storage_key
 
 if TYPE_CHECKING:
@@ -32,8 +32,10 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     """Register the response-only diagnostic services."""
     try:
         await _async_import_setup(hass)
-    except ImportError:
-        # Each entry's own setup then fails with what to install, which a failure here would hide
+    except ImportError as err:
+        # Each entry's own setup then fails with what to install, which a failure here would hide.
+        # Logged here, since Home Assistant repeats a failed import without saying what was missing.
+        LOGGER.error("Failed to load the aiovantage library: %s", err)
         return True
 
     from .setup import async_register_services  # noqa: PLC0415
@@ -50,9 +52,7 @@ async def async_setup_entry(
         await _async_import_setup(hass)
     except ImportError as err:
         raise ConfigEntryError(
-            translation_domain=DOMAIN,
-            translation_key="aiovantage_unusable",
-            translation_placeholders={"error": str(err)},
+            translation_domain=DOMAIN, translation_key="aiovantage_unusable"
         ) from err
 
     from .setup import async_start_entry  # noqa: PLC0415

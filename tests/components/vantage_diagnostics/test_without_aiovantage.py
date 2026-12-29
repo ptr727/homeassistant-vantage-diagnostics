@@ -59,13 +59,16 @@ async def test_flow_asks_for_the_stock_integration(hass: HomeAssistant) -> None:
 
 
 async def test_entry_asks_for_the_stock_integration(
-    hass: HomeAssistant, entry: MockConfigEntry
+    hass: HomeAssistant, entry: MockConfigEntry, caplog: pytest.LogCaptureFixture
 ) -> None:
-    """Test that an entry left behind says what to install, with no services to call."""
+    """Test that an entry left behind says what to install, and the log what is missing."""
     assert not await hass.config_entries.async_setup(entry.entry_id)
 
     assert entry.state is ConfigEntryState.SETUP_ERROR
-    assert "Install or update the Vantage InFusion integration" in (entry.reason or "")
+    assert entry.reason == (
+        "Install or update the Vantage InFusion integration, then restart Home Assistant"
+    )
+    assert "Failed to load the aiovantage library: import of aiovantage" in caplog.text
     assert not hass.services.has_service(DOMAIN, SERVICE_GET_MODULE_STATUS)
 
 

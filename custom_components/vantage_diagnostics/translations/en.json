@@ -49,7 +49,7 @@
   },
   "exceptions": {
     "aiovantage_unusable": {
-      "message": "Install or update the Vantage InFusion integration, then restart Home Assistant: {error}"
+      "message": "Install or update the Vantage InFusion integration, then restart Home Assistant"
     },
     "connection_failed": {
       "message": "Failed to connect to the controller: {error}"
