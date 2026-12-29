@@ -79,7 +79,9 @@ The integration lives in `custom_components/vantage_diagnostics/`.
 It follows one loaded stock `vantage` entry and reuses its client for requests.
 It owns a second event stream for the trigger and system log lines, which the stock client must not subscribe to.
 
-- `__init__.py`: setup, the stock-entry watcher that reloads this entry, and the unload order.
+- `__init__.py`: the entry points Home Assistant calls.
+  It must load without aiovantage, which only the stock integration installs, so it imports `setup.py` when an entry is set up.
+- `setup.py`: setup, the stock-entry watcher that reloads this entry, and the unload order.
 - `config_flow.py`: picks the loaded stock entry to follow.
 - `rpc.py`: runs every request on the stock config connection in a shielded task, so a cancel never leaves a reply unread.
 - `names.py`: resolves object names, from the stock client or by request.

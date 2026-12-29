@@ -31,8 +31,8 @@ from custom_components.vantage_diagnostics.fault_report import (
     TIMELINE_MAX_ROWS,
     controller_time,
     reading,
-    storage_key,
 )
+from custom_components.vantage_diagnostics.helpers import storage_key
 from custom_components.vantage_diagnostics.module_status import ModuleStatus
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import EVENT_HOMEASSISTANT_FINAL_WRITE

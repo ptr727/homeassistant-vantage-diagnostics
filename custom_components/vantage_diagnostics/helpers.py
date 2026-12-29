@@ -4,11 +4,20 @@ import asyncio
 from enum import IntEnum
 from typing import Protocol
 
+from .const import DOMAIN
+
+STORAGE_VERSION = 1
+
 
 class SocketConnection(Protocol):
     """An aiovantage connection, which keeps its socket's stream writer private."""
 
     _writer: asyncio.StreamWriter | None
+
+
+def storage_key(entry_id: str) -> str:
+    """Return the key of the store keeping an entry's fault reports."""
+    return f"{DOMAIN}.fault_reports.{entry_id}"
 
 
 def error_text(err: Exception) -> str:

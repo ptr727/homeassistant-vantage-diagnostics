@@ -284,7 +284,7 @@ async def test_names_cleared_after_reprogram(
 
     from unittest.mock import patch  # noqa: PLC0415
 
-    with patch("custom_components.vantage_diagnostics.asyncio.sleep", no_sleep):
+    with patch("custom_components.vantage_diagnostics.setup.asyncio.sleep", no_sleep):
         client.masters.fire(
             ObjectUpdated(obj=SimpleNamespace(), attrs_changed=["m_time"])
         )
