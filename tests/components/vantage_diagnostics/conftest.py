@@ -273,7 +273,7 @@ def add_vantage_entry(
     entry.mock_state(hass, state)
     registry = dr.async_get(hass)
     for obj in [*client.masters, *client.modules]:
-        registry.async_get_or_create(  # pyright: ignore[reportUnknownMemberType] - Home Assistant's async_get_or_create has a partly unknown UNDEFINED default
+        registry.async_get_or_create(  # pyright: ignore[reportUnknownMemberType] - Home Assistant's async_get_or_create has a partly unknown Undefined default
             config_entry_id=entry.entry_id,
             identifiers={(VANTAGE_DOMAIN, str(obj.vid))},
             name=obj.name,

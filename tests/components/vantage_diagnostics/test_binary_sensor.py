@@ -385,7 +385,7 @@ async def test_module_added_later(
 ) -> None:
     """Test that a module the stock integration learns of gets a sensor."""
     module = make_module(103, "Module 2")
-    dr.async_get(hass).async_get_or_create(  # pyright: ignore[reportUnknownMemberType] - Home Assistant's async_get_or_create has a partly unknown UNDEFINED default
+    dr.async_get(hass).async_get_or_create(  # pyright: ignore[reportUnknownMemberType] - Home Assistant's async_get_or_create has a partly unknown Undefined default
         config_entry_id=vantage_entry.entry_id,
         identifiers={("vantage", "103")},
         name="Module 2",

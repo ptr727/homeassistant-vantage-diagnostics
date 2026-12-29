@@ -259,7 +259,7 @@ async def test_stock_fallback(
 ) -> None:
     """Test that a line power sensor below 0 notifies, unless a recent fault of its module notified."""
     vantage_entry = hass.config_entries.async_entries(VANTAGE_DOMAIN)[0]
-    er.async_get(hass).async_get_or_create(  # pyright: ignore[reportUnknownMemberType] - Home Assistant's async_get_or_create has a partly unknown UNDEFINED default
+    er.async_get(hass).async_get_or_create(  # pyright: ignore[reportUnknownMemberType] - Home Assistant's async_get_or_create has a partly unknown Undefined default
         "sensor",
         VANTAGE_DOMAIN,
         "402",

@@ -84,13 +84,11 @@ jobs:
           harness = releases("pytest-homeassistant")
           core = releases("homeassistant")
 
-          # The harness project holds 0.1.x versions from before Home Assistant owned the name, which match no Home Assistant release.
-          published = sorted(version for version in harness if version in core)
-          stable = max((v for v in published if not v.is_prerelease), default=None)
+          stable = max((v for v in harness if not v.is_prerelease), default=None)
           if stable is None:
               raise SystemExit("No stable pytest-homeassistant release found on PyPI.")
 
-          beta = max((v for v in published if v.is_prerelease and v > stable), default="")
+          beta = max((v for v in harness if v.is_prerelease and v > stable), default="")
 
           now = dt.datetime.now(dt.UTC)
           missing = sorted(

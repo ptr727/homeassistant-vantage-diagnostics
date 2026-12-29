@@ -271,10 +271,11 @@ Each names its source, so **Re-import blueprint** in its menu fetches the latest
 ## Installation
 
 Install and set up the [Vantage InFusion][vantage-integration-link] integration by loopj first, and wait for it to load, then follow these steps.
-It needs Home Assistant 2026.11 or later, whose built-in Marketplace replaced HACS.
+Vantage Diagnostics needs Home Assistant 2026.11 or later, whose built-in Marketplace replaced HACS.
 
 1. Confirm the Vantage InFusion integration is installed and shows as loaded under **Settings -> Devices & Services**.
 1. Open **Settings -> Marketplace**, select **Add from link**, and enter `https://github.com/ptr727/homeassistant-vantage-diagnostics`.
+   The Marketplace asks you to connect a GitHub account first if you have not.
 1. Install **Vantage Diagnostics** and restart Home Assistant.
 1. Open **Settings -> Devices & Services -> Add Integration** and add **Vantage Diagnostics**.
 
