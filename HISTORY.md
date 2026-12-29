@@ -11,6 +11,7 @@ Home Assistant integration adding controller diagnostics to the Vantage InFusion
     - `vantage_module_fault` is `vantage_diagnostics_module_fault`.
     - `vantage_module_recovered` is `vantage_diagnostics_module_recovered`.
   - **Breaking**: re-import the **Vantage module fault** blueprint, since the earlier version listens for the old names.
+  - A diagnostics download for bug reports, without the controller's address or the names in your Vantage project.
   - Home Assistant 2026.11 is the minimum version.
   - Adding this integration before the Vantage InFusion one says to set that one up first, where it failed with an unknown error.
   - The logbook no longer describes trigger and system log events recorded under the old names.

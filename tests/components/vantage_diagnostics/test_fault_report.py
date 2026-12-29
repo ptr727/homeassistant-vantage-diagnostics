@@ -4,6 +4,7 @@ import asyncio
 from collections.abc import Generator, Sequence
 from datetime import datetime, timedelta
 from decimal import Decimal
+import json
 from types import SimpleNamespace
 from typing import Any
 from unittest.mock import AsyncMock, patch
@@ -44,6 +45,7 @@ from .conftest import (
     ENCLOSURE_VID,
     HOST,
     MODULE_VID,
+    PEER,
     TASK_VID,
     FakeClient,
     FakeController,
@@ -51,7 +53,12 @@ from .conftest import (
     last_fault_id,
     runtime_of,
 )
-from .ha_common import MockConfigEntry, async_capture_events, async_fire_time_changed
+from .ha_common import (
+    MockConfigEntry,
+    async_capture_events,
+    async_fire_time_changed,
+    get_diagnostics,
+)
 
 ALERT_TASK_VID = 140
 TEMPERATURE_VID = 401
@@ -1046,3 +1053,53 @@ async def test_module_off_the_bus_at_setup(
     assert faults[0].data["signal"] == "offline"
     assert faults[0].data["time"] == first_read.isoformat()
     assert faults[0].data["offline"] == first_read.isoformat()
+
+
+async def test_diagnostics_hide_the_project(
+    hass: HomeAssistant,
+    hass_client: Any,
+    init_integration: MockConfigEntry,
+    client: FakeClient,
+    fake_stream: type[FakeEventStream],
+    history: list[EventLogEntry],
+    history_read: AsyncMock,
+) -> None:
+    """Test that a full fault report in the download keeps its VIDs and loses every name and address."""
+    client.peers = [2]
+
+    def read(*_args: object, master: int | None = None) -> list[EventLogEntry]:
+        if master == 2:
+            raise ClientError(f"Connection to {HOST} lost")
+        return history
+
+    history_read.side_effect = read
+    history.append(
+        EventLogEntry(
+            time_stamp=local_text(dt_util.utcnow()),
+            source=BUTTON_VID,
+            destination=TASK_VID,
+            event=TriggerType.BUTTON_DOWN,
+        )
+    )
+    stream = stream_of(fake_stream)
+    await emit(hass, stream, MISSING_FEED_LOG)
+    await emit(hass, stream, trigger_line(POWER_A_VID, TriggerType.OUT_OF_RANGE))
+
+    data = await get_diagnostics(hass, hass_client, init_integration)
+
+    (report,) = data["fault_reports"]
+    assert report["module_id"] == MODULE_VID
+    assert [row["source_id"] for row in report["timeline"]] == [BUTTON_VID]
+    assert [row["source_id"] for row in report["side_effects"]] == [POWER_A_VID]
+    assert {load["load_id"] for load in report["loads"]} == set(LOAD_VIDS.values())
+    assert [error["master"] for error in report["timeline_errors"]] == [2]
+
+    objects = [*client.objects.values(), *client.loads, *client.masters]
+    private = {obj.name for obj in objects} | {HOST, PEER}
+    private |= {feed.name for feed in client.modules.objects[0].line_feed_table}
+    (stored,) = await fault_reports(hass)
+    leaks = {text for text in private if text in json.dumps(data)}
+    shown = {text for text in private if text in json.dumps(stored)}
+    assert not leaks
+    # The report the download is made from does hold them
+    assert {HOST, "Module 1", "Line A", "Hall Button", "Lamp"} <= shown

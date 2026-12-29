@@ -95,6 +95,8 @@ It owns a second event stream for the trigger and system log lines, which the st
 - `binary_sensor.py`: the module connectivity sensors and the event stream sensor.
 - `sensor.py`: the module hardware, firmware, bus error and last fault sensors and the controller host and IP address sensors.
 - `diagnostic_services.py`, `module_status_service.py`, `fault_report_service.py`: the response-only services.
+- `diagnostics.py`: the diagnostics download, which hides the host and every project name and keeps the VIDs.
+  It must load without aiovantage too.
 - `logbook.py`: describes the trigger and system log events.
   `triggers.py` adds the `entity_id` of the stock entity whose unique ID is the source VID, so that entity's logbook shows the trigger too.
 - `aiovantage_diag/`: the controller's diagnostic protocol, which aiovantage does not cover, built on its config client and event stream.
