@@ -10,7 +10,7 @@ import pytest
 from custom_components.vantage_diagnostics.aiovantage_diag import ModuleInfo
 from homeassistant.core import HomeAssistant
 
-from .conftest import ENCLOSURE_VID, MODULE_VID, FakeEventStream
+from .conftest import ENCLOSURE_VID, MODULE_VID, FakeEventStream, runtime_of
 from .ha_common import MockConfigEntry, get_diagnostics
 
 
@@ -44,7 +44,7 @@ async def test_loaded_entry(
         "event_stream": {"connected": True, "enhanced_log": True},
         "project": {"masters": 1, "peers": 0, "modules": 1, "loads": 0},
         "bus": {
-            "last_read_succeeded": True,
+            "read_attempted": True,
             "enclosures_read": [ENCLOSURE_VID],
             "enclosures_failed": [],
         },
@@ -74,17 +74,39 @@ async def test_failures_are_shown(
     fake_stream: type[FakeEventStream],
     modules_read: AsyncMock,
 ) -> None:
-    """Test old firmware, a lost stream and an unreadable enclosure, which a report is most often about."""
-    modules_read.side_effect = ClientError("no answer")
+    """Test old firmware, a lost stream and an enclosure that stopped answering, which a report is most often about."""
+    modules_read.return_value = [ModuleInfo(address=1, vid=MODULE_VID, model="SDM12")]
     config_entry.add_to_hass(hass)
     await hass.config_entries.async_setup(config_entry.entry_id)
     await hass.async_block_till_done(wait_background_tasks=True)
+    modules_read.side_effect = ClientError("no answer")
+    await runtime_of(config_entry).module_status.async_refresh()
     fake_stream.instances[-1].emit(Disconnected())
 
     data = await get_diagnostics(hass, hass_client, config_entry)
 
     assert data["event_stream"] == {"connected": False, "enhanced_log": False}
-    assert not data["bus"]["last_read_succeeded"]
+    assert data["bus"] == {
+        "read_attempted": True,
+        "enclosures_read": [],
+        "enclosures_failed": [ENCLOSURE_VID],
+    }
+    assert data["modules"][0]["online"] is None
+    assert data["modules"][0]["model"] == "SDM12"
+
+
+@pytest.mark.usefixtures("entity_registry_disabled_by_default")
+async def test_bus_never_read(
+    hass: HomeAssistant, hass_client: Any, init_integration: MockConfigEntry
+) -> None:
+    """Test that a bus nothing has read isn't shown as one that answered or failed."""
+    data = await get_diagnostics(hass, hass_client, init_integration)
+
+    assert data["bus"] == {
+        "read_attempted": False,
+        "enclosures_read": [],
+        "enclosures_failed": [],
+    }
     assert data["modules"][0]["online"] is None
     assert data["modules"][0]["model"] is None
 

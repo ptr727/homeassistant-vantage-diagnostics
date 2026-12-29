@@ -8,6 +8,7 @@ from homeassistant.util.json import JsonValueType
 from .config_entry import VantageDiagnosticsConfigEntry
 from .const import SERVICE_GET_MODULE_STATUS
 from .diagnostic_services import ReadError, async_register_response_service
+from .helpers import module_fields
 from .module_status import read_module_status
 
 
@@ -30,18 +31,11 @@ async def _read_module_status(
         modules.append(
             {
                 "host": vantage.host,
-                "module_id": module.vid,
                 "module_name": module.name,
-                # None when the module's enclosure couldn't be read
-                "online": status.is_online(module),
-                "address": info.address if info else None,
-                "model": info.model if info else None,
-                "revision": info.revision if info else None,
-                "version": info.version if info else None,
+                **module_fields(module, status.is_online(module), info),
                 "status": [info.status.proc0, info.status.proc1]
                 if info and info.status
                 else None,
-                "errors": info.errors if info else None,
             }
         )
 
