@@ -87,7 +87,7 @@ This repository also holds automation blueprints that use them, described under 
 
 Use it to:
 
-- Get a notification when a module's breaker trips, naming the line feed and the loads that lost power.
+- Get a notification when a module's breaker trips, naming the line feed the controller reports lost and, on an SDM-12, the loads on it.
 - Find out which keypad button, timer or sensor started a task, and when.
 - Watch for warnings and errors the controller logs, without opening Design Center.
 - Keep a record of each module's hardware, firmware and bus errors.
@@ -364,7 +364,7 @@ sequence:
 | Adding it says to set up the Vantage InFusion integration first | Set up that integration and wait until it shows as loaded, then add this one again |
 | The entry says to install or update the Vantage InFusion integration | That integration is missing or too old. Install or update it, then restart Home Assistant |
 | The entry says the Vantage InFusion entry was removed | Delete this entry, then add it again to attach it to the new one |
-| Every entity is unavailable, the **Event stream** sensor included | The entry could not set up, and it retries by itself. Its line under **Settings -> Devices & Services** says why, such as the Vantage InFusion integration not being loaded or the controller not answering |
+| Every entity is unavailable, the **Event stream** sensor included | The entry could not set up, and its line under **Settings -> Devices & Services** says why. It retries by itself when the Vantage InFusion integration is not loaded or the controller does not answer. The rows above cover the other reasons |
 | Only the module entities are unavailable | Check the **Event stream** sensor. While it is off the controller is unreachable, and it reconnects by itself. While it is on, no enclosure could be read, and the Home Assistant log names the error |
 | No trigger or system log events fire | The controller's firmware may lack the enhanced log. The diagnostics file shows this as `enhanced_log: false` |
 | A name reads `VID` and a number | The object has no name, or the controller did not answer when it was asked. A name that could not be read is asked for again the next time it is needed |
@@ -372,7 +372,7 @@ sequence:
 
 ## Removal
 
-1. Open **Settings -> Devices & Services**, select **Vantage Diagnostics**, and delete its entry. That also deletes its stored fault reports.
+1. Open **Settings -> Devices & Services**, select **Vantage Diagnostics**, and delete each of its entries. That also deletes their stored fault reports.
 1. Open **Vantage Diagnostics** in **Settings -> Marketplace** and uninstall it.
 1. Restart Home Assistant.
 1. Delete or change each automation, script and dashboard that uses its events, entities or services.
