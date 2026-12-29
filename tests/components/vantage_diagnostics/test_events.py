@@ -399,12 +399,6 @@ async def test_logbook_system_log(hass: HomeAssistant) -> None:
         LOGBOOK_ENTRY_MESSAGE: "Warning: Overload (VID:102)",
     }
 
-    # Missing values are left out rather than rendered as "None"
-    system_log = describe(
-        Event(EVENT_SYSTEM_LOG, {"type": None, "message": "Overload"})
-    )
-    assert system_log[LOGBOOK_ENTRY_MESSAGE] == "Overload"
-
 
 TRIGGER_DATA: dict[str, Any] = {
     "trigger_type": "button_down",
@@ -432,64 +426,25 @@ async def test_logbook_trigger(hass: HomeAssistant) -> None:
 
 
 @pytest.mark.parametrize(
-    ("missing", "message"),
-    [
-        ("trigger_type", "Hall Button on Hall Keypad started task Lamp"),
-        ("source_path", "Hall Button started task Lamp (button down)"),
-        (
-            ("source_path", "source_name"),
-            f"VID {BUTTON_VID} started task Lamp (button down)",
-        ),
-        (
-            ("source_path", "source_name", "source_id"),
-            "A Vantage object started task Lamp (button down)",
-        ),
-        (
-            "task_name",
-            f"Hall Button on Hall Keypad started task VID {TASK_VID} (button down)",
-        ),
-        (
-            ("task_name", "task_id"),
-            "Hall Button on Hall Keypad started a task (button down)",
-        ),
-    ],
-)
-async def test_logbook_trigger_missing_fields(
-    hass: HomeAssistant, missing: str | tuple[str, ...], message: str
-) -> None:
-    """Test that a trigger lacking an optional field, such as one an older version recorded, still reads."""
-    describe = logbook_describers(hass)[EVENT_TRIGGER]
-    fields = (missing,) if isinstance(missing, str) else missing
-    data = {key: value for key, value in TRIGGER_DATA.items() if key not in fields}
-
-    described = describe(Event(EVENT_TRIGGER, data))
-    assert described[LOGBOOK_ENTRY_MESSAGE] == message
-    assert LOGBOOK_ENTRY_ENTITY_ID not in described
-
-
-@pytest.mark.parametrize(
     ("data", "message"),
     [
-        ({"trigger_type": "unknown"}, "Hall Button on Hall Keypad started task Lamp"),
         (
             {"trigger_type": "unknown_99"},
             "Hall Button on Hall Keypad started task Lamp (unknown 99)",
         ),
         (
-            {"trigger_type": None, "task_name": None},
-            f"Hall Button on Hall Keypad started task VID {TASK_VID}",
+            {"source_path": ["Hall Button"]},
+            "Hall Button started task Lamp (button down)",
         ),
-        (
-            {"source_path": ["", "Hall Keypad"]},
-            "Hall Button on Hall Keypad started task Lamp (button down)",
-        ),
+        ({"source_path": []}, "Hall Button started task Lamp (button down)"),
     ],
 )
-async def test_logbook_trigger_odd_fields(
+async def test_logbook_trigger_less_known(
     hass: HomeAssistant, data: dict[str, Any], message: str
 ) -> None:
-    """Test that unknown and empty trigger fields still read."""
+    """Test a trigger of an unknown type, and one from an object with no parent."""
     describe = logbook_describers(hass)[EVENT_TRIGGER]
 
     described = describe(Event(EVENT_TRIGGER, TRIGGER_DATA | data))
     assert described[LOGBOOK_ENTRY_MESSAGE] == message
+    assert LOGBOOK_ENTRY_ENTITY_ID not in described

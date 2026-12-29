@@ -25,17 +25,17 @@ It installs through the Home Assistant Marketplace as a custom repository.
 
 ### Release Notes <!-- omit from toc -->
 
-**Version 0.1**:
+**Version 0.2**:
 
-- `vantage_trigger` events for each task a controller object starts, and `vantage_system_log` events for notable system log entries.
-- Logbook entries for the trigger and system log events, with a trigger also shown on its source's stock entity where it has one.
-- Module connectivity, hardware model, hardware revision, firmware version and bus error sensors, attached to the stock module devices.
-- Event stream, host and IP address sensors on the controller device.
-- The `get_trigger_history`, `get_system_log` and `get_module_status` response-only services.
-- A module fault report, fired as a `vantage_module_fault` event when a module loses a line feed or drops off its bus. A `vantage_module_recovered` event, a **Last fault** sensor per module and the `get_fault_report` service go with it.
-- A `side_effect` flag on each out-of-range and back-in-range trigger, telling a trip's side effects from genuine readings.
-- A `module_id` on each out-of-range and back-in-range trigger, naming the module its sensor sits on.
-- The **Vantage module fault** blueprint, which notifies on module faults, recoveries and genuine range readings.
+- **Breaking**: every event takes this integration's own prefix, so an automation, script or dashboard that listens for one needs the new name.
+  - `vantage_trigger` is `vantage_diagnostics_trigger`.
+  - `vantage_system_log` is `vantage_diagnostics_system_log`.
+  - `vantage_module_fault` is `vantage_diagnostics_module_fault`.
+  - `vantage_module_recovered` is `vantage_diagnostics_module_recovered`.
+- **Breaking**: re-import the **Vantage module fault** blueprint, since the earlier version listens for the old names.
+- Home Assistant 2026.11 is the minimum version.
+- Adding this integration before the Vantage InFusion one says to set that one up first, where it failed with an unknown error.
+- The logbook no longer describes trigger and system log events recorded under the old names.
 
 See [Release History][history] for complete release notes and older versions.
 
@@ -43,10 +43,10 @@ See [Release History][history] for complete release notes and older versions.
 
 - [Overview](#overview)
 - [Events](#events)
-  - [`vantage_trigger`](#vantage_trigger)
-  - [`vantage_system_log`](#vantage_system_log)
-  - [`vantage_module_fault`](#vantage_module_fault)
-  - [`vantage_module_recovered`](#vantage_module_recovered)
+  - [`vantage_diagnostics_trigger`](#vantage_diagnostics_trigger)
+  - [`vantage_diagnostics_system_log`](#vantage_diagnostics_system_log)
+  - [`vantage_diagnostics_module_fault`](#vantage_diagnostics_module_fault)
+  - [`vantage_diagnostics_module_recovered`](#vantage_diagnostics_module_recovered)
 - [Entities](#entities)
 - [Services](#services)
 - [Blueprints](#blueprints)
@@ -64,12 +64,12 @@ This integration adds controller diagnostics to a Home Assistant instance that a
 The stock integration must be installed and loaded first, and the setup flow aborts until it is.
 This integration has no connection settings of its own and takes the host and credentials from the stock integration.
 It declares no `requirements`, so it runs on the `aiovantage` version the stock integration installs.
-The diagnostic protocol code that `aiovantage` does not release yet is vendored in `custom_components/vantage_diagnostics/aiovantage_diag/`.
+The controller's diagnostic protocol, which `aiovantage` does not cover, is part of this integration, in `custom_components/vantage_diagnostics/aiovantage_diag/`.
 If the stock integration is reloaded, this integration reloads with it.
 
 It adds the following, each described in its own section below:
 
-- **Events**: `vantage_trigger`, `vantage_system_log`, `vantage_module_fault` and `vantage_module_recovered`, fired on the Home Assistant event bus.
+- **Events**: `vantage_diagnostics_trigger`, `vantage_diagnostics_system_log`, `vantage_diagnostics_module_fault` and `vantage_diagnostics_module_recovered`, fired on the Home Assistant event bus.
 - **Entities**: diagnostic sensors on the stock integration's module and controller devices.
 - **Services**: four response-only services that read the controller's trigger history, system log and module status, and return each module's last fault report.
 
@@ -82,9 +82,8 @@ On older firmware the integration logs that no trigger or system log events will
 There, only a module dropping off its bus starts a module fault.
 Each event carries the `host` of the controller this integration connects to.
 On a project with several masters, the stream also carries the other masters' events, and they carry that same `host`.
-They keep the names the earlier fork of the stock integration fired, so automations written for that fork keep working.
 
-### `vantage_trigger`
+### `vantage_diagnostics_trigger`
 
 Fired each time a controller object, such as a button, a timer or a sensor, starts a task.
 A button with no task assigned fires nothing.
@@ -99,7 +98,7 @@ A button with no task assigned fires nothing.
 | `param1`, `param2` | The trigger's two parameters, whose meaning depends on its kind |
 | `entity_id` | The stock integration's entity for the source object, present only when it has one, such as a dry contact. A button has none |
 | `module_id` | On an `out_of_range` or `in_range` trigger only, the VID of the module the source sensor sits on, null for a sensor on no module |
-| `side_effect` | On an `out_of_range` or `in_range` trigger only, whether the module losing or regaining power explains it rather than a genuine reading. See [`vantage_module_fault`](#vantage_module_fault) |
+| `side_effect` | On an `out_of_range` or `in_range` trigger only, whether the module losing or regaining power explains it rather than a genuine reading. See [`vantage_diagnostics_module_fault`](#vantage_diagnostics_module_fault) |
 
 For example, a press on a keypad button might fire `trigger_type: button_down`, `source_name: Button 2`, `source_path: [Button 2, Hall Keypad]` and `task_name: Hall Lights`.
 
@@ -108,7 +107,7 @@ For example, `Button 2 on Hall Keypad started task Hall Lights (button down)`.
 A trigger with an `entity_id` also shows in that entity's logbook.
 A busy program can add many entries a minute.
 
-### `vantage_system_log`
+### `vantage_diagnostics_system_log`
 
 Fired for each notable system log entry: every warning, error and fatal entry, and the module online, offline and status entries.
 Compiler warnings from a program write are dropped.
@@ -124,7 +123,7 @@ A burst of warnings of one shape fires once, then once an hour while the burst c
 The logbook shows each one as `Vantage`, with its type and message.
 A module online or offline entry also updates that module's connectivity sensor at once.
 
-### `vantage_module_fault`
+### `vantage_diagnostics_module_fault`
 
 Fired when a module faults, such as when its breaker trips, carrying a report of the module's state at the fault.
 A fault starts with whichever of these comes first:
@@ -174,7 +173,7 @@ A load change shows only if it happened while the entry was loaded.
 The entry reloads whenever the stock entry does, which also clears what it saw of the loads.
 
 When a module loses power, each of its range-monitored sensors raises an out-of-range trigger, 6 to 36 seconds after the fault starts.
-So each `out_of_range` and `in_range` `vantage_trigger` carries `side_effect`.
+So each `out_of_range` and `in_range` `vantage_diagnostics_trigger` carries `side_effect`.
 An `out_of_range` trigger is a side effect when its module is off the bus, or a fault started on it in the last 2 minutes.
 An `in_range` trigger is a side effect when its module joined or left the bus in the last 5 minutes.
 It is also one when a fault started on the module in the last 2 minutes.
@@ -188,7 +187,7 @@ An automation that drops each trigger with `side_effect: true` is left with the 
 The report is kept across a restart, so a fault that spans one still recovers.
 The **Last fault** sensor and the `get_fault_report` service read the stored report.
 
-### `vantage_module_recovered`
+### `vantage_diagnostics_module_recovered`
 
 Fired when a faulted module comes back on its bus, such as when its breaker is reset.
 A module that came back while Home Assistant was down recovers at the first bus read after the restart.
@@ -249,10 +248,10 @@ The module status service lists every module even when no enclosure could be rea
 
 | Service | Fields | Returns |
 | --- | --- | --- |
-| `vantage_diagnostics.get_trigger_history` | `limit`, entries per master, default 100 | `entries`: the trigger history, newest last, with the `vantage_trigger` fields other than `entity_id`, `module_id` and `side_effect`, plus `time` and `master`. Times are the controller's local time |
+| `vantage_diagnostics.get_trigger_history` | `limit`, entries per master, default 100 | `entries`: the trigger history, newest last, with the `vantage_diagnostics_trigger` fields other than `entity_id`, `module_id` and `side_effect`, plus `time` and `master`. Times are the controller's local time |
 | `vantage_diagnostics.get_system_log` | `limit`, entries per master, default 100 | `entries`: the system log, newest last, with `time`, `master`, `type`, `source` and `message` |
 | `vantage_diagnostics.get_module_status` | None | `modules`: each module with `module_id`, `module_name`, `online`, `address`, `model`, `revision`, `version`, `status` and `errors` |
-| `vantage_diagnostics.get_fault_report` | `module_id`, optional | `reports`: the last fault report of the module with that VID, or of every module that has faulted. Each has the fields of [`vantage_module_fault`](#vantage_module_fault) as they stand now |
+| `vantage_diagnostics.get_fault_report` | `module_id`, optional | `reports`: the last fault report of the module with that VID, or of every module that has faulted. Each has the fields of [`vantage_diagnostics_module_fault`](#vantage_diagnostics_module_fault) as they stand now |
 
 The module status service reads the bus whether or not any module entity is enabled.
 Its `online` is null for a module whose enclosure could not be read.

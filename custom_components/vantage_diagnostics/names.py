@@ -137,7 +137,7 @@ class ObjectNames:
             return ObjectInfo(f"VID {vid}", None, None)
 
         # A reply left over after a timeout can describe another object.
-        # This guards an aiovantage config connection desync that a pending aiovantage change fixes, so it can go once the pinned aiovantage release carries that fix.
+        # The aiovantage config connection does not match a reply to its request, so check here.
         if objects and objects[0].vid != vid:
             LOGGER.debug("Lookup of object %d returned object %d", vid, objects[0].vid)
             return ObjectInfo(f"VID {vid}", None, None)

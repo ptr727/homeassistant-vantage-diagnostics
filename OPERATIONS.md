@@ -85,7 +85,7 @@ It owns a second event stream for the trigger and system log lines, which the st
 - `config_flow.py`: picks the loaded stock entry to follow.
 - `rpc.py`: runs every request on the stock config connection in a shielded task, so a cancel never leaves a reply unread.
 - `names.py`: resolves object names, from the stock client or by request.
-- `triggers.py`, `system_log.py`, `ordered.py`: fire the `vantage_trigger` and `vantage_system_log` events in arrival order.
+- `triggers.py`, `system_log.py`, `ordered.py`: fire the `vantage_diagnostics_trigger` and `vantage_diagnostics_system_log` events in arrival order.
 - `module_status.py`: reads the enclosure buses for the module entities and the status service.
   It tells the fault tracker when a module joins or leaves its bus.
 - `fault_report.py`: starts a module fault from the line feed warning, the module alert or a held bus drop.
@@ -97,6 +97,7 @@ It owns a second event stream for the trigger and system log lines, which the st
 - `diagnostic_services.py`, `module_status_service.py`, `fault_report_service.py`: the response-only services.
 - `logbook.py`: describes the trigger and system log events.
   `triggers.py` adds the `entity_id` of the stock entity whose unique ID is the source VID, so that entity's logbook shows the trigger too.
-- `aiovantage_diag/`: protocol code vendored from loopj/aiovantage pull requests, always used instead of aiovantage's own.
+- `aiovantage_diag/`: the controller's diagnostic protocol, which aiovantage does not cover, built on its config client and event stream.
+  It was first proposed to aiovantage as pull requests, and is maintained here instead.
 
 Tests live in `tests/components/vantage_diagnostics/` and run against fakes of the stock client and the event stream.

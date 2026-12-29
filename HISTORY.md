@@ -4,6 +4,16 @@ Home Assistant integration adding controller diagnostics to the Vantage InFusion
 
 ## Release History
 
+- **Version 0.2**:
+  - **Breaking**: every event takes this integration's own prefix, so an automation, script or dashboard that listens for one needs the new name.
+    - `vantage_trigger` is `vantage_diagnostics_trigger`.
+    - `vantage_system_log` is `vantage_diagnostics_system_log`.
+    - `vantage_module_fault` is `vantage_diagnostics_module_fault`.
+    - `vantage_module_recovered` is `vantage_diagnostics_module_recovered`.
+  - **Breaking**: re-import the **Vantage module fault** blueprint, since the earlier version listens for the old names.
+  - Home Assistant 2026.11 is the minimum version.
+  - Adding this integration before the Vantage InFusion one says to set that one up first, where it failed with an unknown error.
+  - The logbook no longer describes trigger and system log events recorded under the old names.
 - **Version 0.1**:
   - Initial repository standup from the fleet baseline.
   - `vantage_trigger` events for each task a controller object starts, and `vantage_system_log` events for notable system log entries.

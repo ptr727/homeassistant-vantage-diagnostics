@@ -64,13 +64,21 @@ async def test_trigger_in_source_entity_logbook(
 
     fake_stream.instances[0].emit_log(f"{BUTTON_VID} {TASK_VID} 1 0 0")
     await hass.async_block_till_done(wait_background_tasks=True)
-    hass.bus.async_fire(EVENT_TRIGGER, {"source_name": "Other", "task_name": "Lamp"})
+    hass.bus.async_fire(
+        EVENT_TRIGGER,
+        {
+            "trigger_type": "timer",
+            "source_name": "Other",
+            "source_path": ["Other"],
+            "task_name": "Lamp",
+        },
+    )
     await hass.async_block_till_done()
 
     everything = await logbook_entries(hass, hass_ws_client)
     assert [entry["message"] for entry in everything] == [
         "Hall Button on Hall Keypad started task Lamp (button down)",
-        "Other started task Lamp",
+        "Other started task Lamp (timer)",
     ]
     assert everything[0]["entity_id"] == source_entity.entity_id
 

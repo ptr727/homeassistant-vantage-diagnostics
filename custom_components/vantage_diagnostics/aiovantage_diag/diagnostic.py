@@ -1,9 +1,4 @@
-"""The IDiagnostic RPC interface, as InFusion Diagnostics uses it.
-
-Vendored from loopj/aiovantage pull request 406, head commit 5a17fa8eb6337f5a3f85495d38cc8642693687db.
-Only the imports and the wording of a few comments differ from the pull request's
-src/aiovantage/_config_client/interfaces/diagnostic.py, to meet this repository's prose rules.
-"""
+"""The IDiagnostic RPC interface, as InFusion Diagnostics uses it."""
 
 from dataclasses import dataclass, field
 import datetime as dt
@@ -96,11 +91,13 @@ class ModuleInfo:
 
 @dataclass
 class NoParams:
-    pass
+    """The empty call element of a method that takes no parameters."""
 
 
 @dataclass
 class GetEventLog:
+    """The whole trigger history."""
+
     # The controller only answers when an (empty) call element is sent
     call: NoParams | None = field(
         default=None, metadata={"name": "call", "type": "Element"}
@@ -113,12 +110,16 @@ class GetEventLog:
 
 @dataclass
 class GetEventLogNext:
+    """One trigger history entry, by position."""
+
     call: int | None = field(default=None, metadata={"name": "call", "type": "Element"})
     result: EventLogEntry | None = field(default=None, metadata={"name": "return"})
 
 
 @dataclass
 class GetSysLog:
+    """The whole system log."""
+
     # The controller only answers when an (empty) call element is sent
     call: NoParams | None = field(
         default=None, metadata={"name": "call", "type": "Element"}
@@ -131,6 +132,8 @@ class GetSysLog:
 
 @dataclass
 class GetModules:
+    """The modules on an enclosure's bus, by enclosure number."""
+
     call: int | None = field(default=None, metadata={"name": "call", "type": "Element"})
     result: list[ModuleInfo] | None = field(
         default_factory=list[ModuleInfo],
@@ -140,6 +143,8 @@ class GetModules:
 
 @dataclass(kw_only=True)
 class IDiagnostic:
+    """The interface's methods, one of which a request carries."""
+
     get_event_log: GetEventLog | None = None
     get_event_log_next: GetEventLogNext | None = None
     get_sys_log: GetSysLog | None = None
