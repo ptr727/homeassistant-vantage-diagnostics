@@ -1,9 +1,6 @@
-"""Re-export the Home Assistant test helpers from one place.
+"""Re-export the Home Assistant test helpers from one place."""
 
-The upstream pytest_homeassistant_custom_component.common module ships no type stubs, so the one ignore for it sits here.
-"""
-
-from pytest_homeassistant_custom_component.common import (  # pyright: ignore[reportMissingTypeStubs] - upstream pytest_homeassistant_custom_component.common has no stubs
+from pytest_homeassistant.common import (  # pyright: ignore[reportMissingTypeStubs] - pytest_homeassistant.common ships no type information
     MockConfigEntry,
     async_capture_events,
     async_fire_time_changed,

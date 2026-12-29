@@ -271,12 +271,11 @@ Each names its source, so **Re-import blueprint** in its menu fetches the latest
 ## Installation
 
 Install and set up the [Vantage InFusion][vantage-integration-link] integration by loopj first, and wait for it to load, then follow these steps.
-Home Assistant 2026.11 folded HACS into Core as the built-in Marketplace.
-On 2026.10, which is the minimum, install through HACS instead.
+Vantage Diagnostics needs Home Assistant 2026.11 or later, whose built-in Marketplace replaced HACS.
 
 1. Confirm the Vantage InFusion integration is installed and shows as loaded under **Settings -> Devices & Services**.
-1. On 2026.11 or later, open **Settings -> Marketplace**. On 2026.10, open **HACS -> Custom repositories**.
-1. Add `https://github.com/ptr727/homeassistant-vantage-diagnostics` as a custom repository with category **Integration**.
+1. Open **Settings -> Marketplace**, select **Add from link**, and enter `https://github.com/ptr727/homeassistant-vantage-diagnostics`.
+   The Marketplace asks you to connect a GitHub account first if you have not.
 1. Install **Vantage Diagnostics** and restart Home Assistant.
 1. Open **Settings -> Devices & Services -> Add Integration** and add **Vantage Diagnostics**.
 
@@ -339,7 +338,7 @@ The third-party tools, libraries, and actions this project depends on.
 - [pyright][pyright-link]: Static type checker for Python.
 - [pytest][pytest-link]: Test framework for Python.
 - [pytest-cov][pytest-cov-link]: Coverage plugin for pytest.
-- [pytest-homeassistant-custom-component][pytest-homeassistant-custom-component-link]: Test harness for Home Assistant custom integrations.
+- [pytest-homeassistant][pytest-homeassistant-link]: Home Assistant's test harness for custom integrations.
 - [Qodo][qodo-link]: AI code review service.
 - [ruff][ruff-link]: Python linter and formatter.
 - [ShellCheck][shellcheck-link]: Shell script linter.
@@ -406,7 +405,7 @@ Licensed under the [MIT License][license]\
 [pre-commit-link]: https://pre-commit.com/
 [pyright-link]: https://github.com/microsoft/pyright
 [pytest-cov-link]: https://github.com/pytest-dev/pytest-cov
-[pytest-homeassistant-custom-component-link]: https://github.com/MatthewFlamm/pytest-homeassistant-custom-component
+[pytest-homeassistant-link]: https://github.com/home-assistant/core/tree/dev/packages/pytest-homeassistant
 [pytest-link]: https://docs.pytest.org/
 [qodo-link]: https://www.qodo.ai/
 [ruff-link]: https://docs.astral.sh/ruff/
