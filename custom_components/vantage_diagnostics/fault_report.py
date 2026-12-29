@@ -27,7 +27,7 @@ from .const import (
     SIGNAL_OFFLINE,
 )
 from .diagnostic_services import ReadError, format_errors, read_trigger_history
-from .helpers import error_text, parent_vid, position
+from .helpers import STORAGE_VERSION, error_text, parent_vid, position, storage_key
 from .module_status import ModuleStatusCoordinator
 
 # A module off the bus this long starts a fault on its own.
@@ -61,13 +61,7 @@ LINE_NAMES = "ABCD"
 # How many consecutive channels each line feed powers, by the start of the module's model
 CHANNELS_PER_FEED = {"SDM12": 3}
 
-STORAGE_VERSION = 1
 SAVE_DELAY = 1.0
-
-
-def storage_key(entry_id: str) -> str:
-    """Return the key of the store keeping an entry's fault reports."""
-    return f"{DOMAIN}.fault_reports.{entry_id}"
 
 
 def controller_time(local: dt.datetime | None) -> dt.datetime | None:

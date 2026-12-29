@@ -242,7 +242,9 @@ def fake_stream(
     FakeEventStream.instances = []
     FakeEventStream.supports_enhanced_log = supports_enhanced_log
     FakeEventStream.start_error = stream_start_error
-    with patch("custom_components.vantage_diagnostics.EventStream", FakeEventStream):
+    with patch(
+        "custom_components.vantage_diagnostics.setup.EventStream", FakeEventStream
+    ):
         yield FakeEventStream
 
 

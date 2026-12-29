@@ -2,9 +2,13 @@
 
 import logging
 
+from homeassistant.const import Platform
+
 LOGGER = logging.getLogger(__package__)
 
 DOMAIN = "vantage_diagnostics"
+
+PLATFORMS: list[Platform] = [Platform.BINARY_SENSOR, Platform.SENSOR]
 
 # The stock integration this one reuses the connection of
 VANTAGE_DOMAIN = "vantage"
