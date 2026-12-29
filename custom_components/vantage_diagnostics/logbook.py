@@ -28,7 +28,7 @@ def _object(name: Any, vid: Any, fallback: str) -> str:
 def trigger_message(data: dict[str, Any]) -> str:
     """Build the logbook message for a trigger, eg. "Button 2 on Hall Keypad started task Hall Lights (button down)".
 
-    Recorded events can predate a field, or come from the earlier fork, so every field is optional.
+    Recorded events can predate a field, so every field is optional.
     """
     source_path: list[object] = data.get("source_path") or []
     names = [_text(name) for name in source_path[:2]]

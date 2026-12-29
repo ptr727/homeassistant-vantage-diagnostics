@@ -1,8 +1,4 @@
-"""Types of trigger and system log entries.
-
-Vendored from loopj/aiovantage pull request 406, head commit 5a17fa8eb6337f5a3f85495d38cc8642693687db.
-Only the wording of one comment differs from the pull request's src/aiovantage/_log_types.py.
-"""
+"""Types of trigger and system log entries."""
 
 from enum import IntEnum
 

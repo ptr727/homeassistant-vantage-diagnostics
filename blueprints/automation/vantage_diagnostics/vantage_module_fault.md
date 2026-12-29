@@ -54,10 +54,10 @@ The blueprint keys off each trigger's `trigger_type`, so it works with any progr
 
 | Kind | Event | Notifies when | Example message |
 | --- | --- | --- | --- |
-| `fault` | `vantage_module_fault` | The module is watched | `Module 2 lost Line A at 06:47. Loads on it: Kitchen Cans (100%), Pantry (off).` |
-| `recovered` | `vantage_module_recovered` | The module is watched | `Module 2 is back on its bus after 3 min 12 s.` |
-| `out_of_range` | `vantage_trigger` | The sensor's module and the task are watched, and the trigger is no side effect | `Power Sensor - Line A on Module 2 is out of range.` |
-| `in_range` | `vantage_trigger` | As for `out_of_range` | `Power Sensor - Line A on Module 2 is back in range.` |
+| `fault` | `vantage_diagnostics_module_fault` | The module is watched | `Module 2 lost Line A at 06:47. Loads on it: Kitchen Cans (100%), Pantry (off).` |
+| `recovered` | `vantage_diagnostics_module_recovered` | The module is watched | `Module 2 is back on its bus after 3 min 12 s.` |
+| `out_of_range` | `vantage_diagnostics_trigger` | The sensor's module and the task are watched, and the trigger is no side effect | `Power Sensor - Line A on Module 2 is out of range.` |
+| `in_range` | `vantage_diagnostics_trigger` | As for `out_of_range` | `Power Sensor - Line A on Module 2 is back in range.` |
 | `fallback` | A line power sensor's state | The sensor reads below 0 for 2 minutes, unless a recent fault of its module notified | `Module 2 Power Sensor - Line A reads no power, so its module may have lost power.` |
 
 A fault with no named line feed reads `Module 2 dropped off its bus at 06:47.` when it started with the bus drop.
@@ -134,13 +134,13 @@ A breaker that feeds every line feed of the module produces the sequence below, 
 
 | Time | What happens | Where it shows |
 | --- | --- | --- |
-| 0 s | The controller logs a warning that the module detected a missing line feed | A `vantage_system_log` event with `type: warning`, naming the module in `object_name` |
-| 0 s | The module raises its alert | A `vantage_trigger` event with `trigger_type: module_alert` and the missing line feed in `param1` |
-| 0 s | The integration starts a fault report | The module's **Last fault** sensor updates. The `vantage_module_fault` event follows once the trigger history is read, and the fault notification with it |
+| 0 s | The controller logs a warning that the module detected a missing line feed | A `vantage_diagnostics_system_log` event with `type: warning`, naming the module in `object_name` |
+| 0 s | The module raises its alert | A `vantage_diagnostics_trigger` event with `trigger_type: module_alert` and the missing line feed in `param1` |
+| 0 s | The integration starts a fault report | The module's **Last fault** sensor updates. The `vantage_diagnostics_module_fault` event follows once the trigger history is read, and the fault notification with it |
 | About 3 s | The module drops off its enclosure bus | A `Module Offline` system log event, and the module's **Connectivity** sensor turns off |
-| 6 s to 36 s | Each range-monitored sensor on the module reads out of range | A `vantage_trigger` event per sensor, with `trigger_type: out_of_range` and `side_effect: true`. None of them notifies |
-| Breaker reset | The module comes back on its bus | A `Module Online` system log event. **Connectivity** turns on, **Bus errors** rises by one, and the recovery notification follows `vantage_module_recovered` |
-| After the reset | Each range-monitored sensor reads back in range | A `vantage_trigger` event per sensor, with `trigger_type: in_range` and `side_effect: true`. None of them notifies |
+| 6 s to 36 s | Each range-monitored sensor on the module reads out of range | A `vantage_diagnostics_trigger` event per sensor, with `trigger_type: out_of_range` and `side_effect: true`. None of them notifies |
+| Breaker reset | The module comes back on its bus | A `Module Online` system log event. **Connectivity** turns on, **Bus errors** rises by one, and the recovery notification follows `vantage_diagnostics_module_recovered` |
+| After the reset | Each range-monitored sensor reads back in range | A `vantage_diagnostics_trigger` event per sensor, with `trigger_type: in_range` and `side_effect: true`. None of them notifies |
 
 So the trip sends two notifications, such as these.
 
@@ -203,7 +203,7 @@ A master that returns fewer than 5000 entries, and is missing from the response'
 
 [readme]: ../../../README.md
 [readme-events]: ../../../README.md#events
-[readme-module-fault]: ../../../README.md#vantage_module_fault
+[readme-module-fault]: ../../../README.md#vantage_diagnostics_module_fault
 [readme-services]: ../../../README.md#services
 
 <!-- External -->

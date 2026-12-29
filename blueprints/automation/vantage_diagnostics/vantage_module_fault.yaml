@@ -5,7 +5,7 @@ blueprint:
     Notify when a Vantage module faults, such as when its breaker trips, and when it recovers.
     It also notifies on genuine out-of-range and back-in-range readings,
     and drops the readings the integration flags as side effects of a module fault.
-    It needs a Vantage Diagnostics release that includes this blueprint, since it reads event fields older releases lack.
+    It needs Vantage Diagnostics 0.2 or later, since older releases name the events differently.
     See https://github.com/ptr727/homeassistant-vantage-diagnostics/blob/main/blueprints/automation/vantage_diagnostics/vantage_module_fault.md
   domain: automation
   source_url: https://github.com/ptr727/homeassistant-vantage-diagnostics/blob/main/blueprints/automation/vantage_diagnostics/vantage_module_fault.yaml
@@ -117,18 +117,18 @@ max_exceeded: warning
 
 triggers:
   - trigger: event
-    event_type: vantage_module_fault
+    event_type: vantage_diagnostics_module_fault
     id: fault
   - trigger: event
-    event_type: vantage_module_recovered
+    event_type: vantage_diagnostics_module_recovered
     id: recovered
   - trigger: event
-    event_type: vantage_trigger
+    event_type: vantage_diagnostics_trigger
     event_data:
       trigger_type: out_of_range
     id: out_of_range
   - trigger: event
-    event_type: vantage_trigger
+    event_type: vantage_diagnostics_trigger
     event_data:
       trigger_type: in_range
     id: in_range
