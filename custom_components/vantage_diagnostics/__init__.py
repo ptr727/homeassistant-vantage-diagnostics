@@ -33,6 +33,10 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     try:
         await _async_import_setup(hass)
     except ImportError as err:
+        # Any other missing import is a fault the stock integration can't fix
+        if (err.name or "").partition(".")[0] != "aiovantage":
+            raise
+
         # Each entry's own setup then fails with what to install, which a failure here would hide.
         # Logged here, since Home Assistant repeats a failed import without saying what was missing.
         LOGGER.error("Failed to load the aiovantage library: %s", err)

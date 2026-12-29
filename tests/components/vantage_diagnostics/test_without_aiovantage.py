@@ -87,3 +87,16 @@ async def test_entry_can_be_deleted(
 async def test_domain_sets_up(hass: HomeAssistant) -> None:
     """Test that the domain itself sets up, so its entries can say what is wrong."""
     assert await async_setup_component(hass, DOMAIN, {})
+
+
+async def test_other_import_error_is_not_blamed_on_the_stock_integration(
+    hass: HomeAssistant, entry: MockConfigEntry
+) -> None:
+    """Test that a name Home Assistant dropped fails the setup, rather than asking for aiovantage."""
+    with patch(
+        f"{PACKAGE}.async_import_module",
+        side_effect=ImportError("cannot import name", name="homeassistant.helpers"),
+    ):
+        assert not await async_setup_component(hass, DOMAIN, {})
+
+    assert "Vantage InFusion" not in (entry.reason or "")
