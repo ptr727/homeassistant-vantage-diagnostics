@@ -131,6 +131,7 @@
     "Rubba",
     "ruff",
     "sdist",
+    "selectattr",
     "selftest",
     "semver",
     "Serilog",
