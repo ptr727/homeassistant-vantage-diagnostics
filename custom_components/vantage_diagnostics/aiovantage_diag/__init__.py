@@ -1,8 +1,6 @@
-"""The diagnostic protocol code that aiovantage does not release yet, vendored here.
+"""The controller's diagnostic protocol, which aiovantage does not cover.
 
-Everything is imported from the vendored copies, never from aiovantage.
-The stock integration installs its own aiovantage, so a copy of upstream's code could be absent or differ.
-Switching to upstream's code is a deliberate, tested change, made once the stock integration's pin includes the merged pull requests.
+It extends aiovantage's config client and event stream, and is maintained here.
 """
 
 from .diagnostic import DiagnosticInterface, EventLogEntry, ModuleInfo, SysLogEntry

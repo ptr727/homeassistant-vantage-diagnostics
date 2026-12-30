@@ -39,11 +39,6 @@ def runtime_of(entry: MockConfigEntry) -> VantageDiagnosticsData:
     return data
 
 
-@pytest.fixture(autouse=True)
-def auto_enable_custom_integrations(enable_custom_integrations: None) -> None:
-    """Let Home Assistant load the integration from custom_components."""
-
-
 def patch_enabled_default(enabled: bool) -> Any:
     """Patch whether every entity starts enabled, whatever its own default."""
     return patch(
@@ -247,7 +242,9 @@ def fake_stream(
     FakeEventStream.instances = []
     FakeEventStream.supports_enhanced_log = supports_enhanced_log
     FakeEventStream.start_error = stream_start_error
-    with patch("custom_components.vantage_diagnostics.EventStream", FakeEventStream):
+    with patch(
+        "custom_components.vantage_diagnostics.setup.EventStream", FakeEventStream
+    ):
         yield FakeEventStream
 
 
@@ -278,7 +275,7 @@ def add_vantage_entry(
     entry.mock_state(hass, state)
     registry = dr.async_get(hass)
     for obj in [*client.masters, *client.modules]:
-        registry.async_get_or_create(
+        registry.async_get_or_create(  # pyright: ignore[reportUnknownMemberType] - Home Assistant's async_get_or_create has a partly unknown Undefined default
             config_entry_id=entry.entry_id,
             identifiers={(VANTAGE_DOMAIN, str(obj.vid))},
             name=obj.name,

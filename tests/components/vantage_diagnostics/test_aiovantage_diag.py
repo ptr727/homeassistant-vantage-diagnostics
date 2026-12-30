@@ -1,4 +1,4 @@
-"""Tests for the vendored aiovantage diagnostic protocol code."""
+"""Tests for the controller's diagnostic protocol."""
 
 from collections.abc import Callable
 from typing import Any
@@ -7,8 +7,6 @@ from unittest.mock import AsyncMock, MagicMock
 from aiovantage.events import EnhancedLogReceived
 import pytest
 
-from custom_components.vantage_diagnostics import aiovantage_diag
-from custom_components.vantage_diagnostics.aiovantage_diag import diagnostic, events
 from custom_components.vantage_diagnostics.aiovantage_diag.diagnostic import (
     DiagnosticInterface,
     EventLogEntry,
@@ -134,10 +132,3 @@ async def test_interface_calls() -> None:
 
     client.rpc.return_value = EventLogEntry()
     assert await DiagnosticInterface.get_event_log_next(client, 5) is None
-
-
-def test_package_exports_the_vendored_code() -> None:
-    """Test that the package always exports the vendored copies."""
-    assert aiovantage_diag.DiagnosticInterface is diagnostic.DiagnosticInterface
-    assert aiovantage_diag.TriggerReceived is events.TriggerReceived
-    assert aiovantage_diag.SysLogType is SysLogType

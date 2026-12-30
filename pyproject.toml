@@ -1,9 +1,12 @@
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+pythonpath = ["."]
 testpaths = ["tests"]
 norecursedirs = ["config"]
 # The hub validate task runs pytest with only --cov-report=xml, so the coverage selector lives here.
-addopts = ["-ra", "--cov=custom_components/vantage_diagnostics", "--cov-branch"]
+# The respx plugin is off because Home Assistant must install its httpx alias before respx is imported.
+addopts = ["-ra", "-p", "no:respx", "--cov=custom_components/vantage_diagnostics", "--cov-branch"]
 
 # The hub validate task type-checks with mypy wherever this section exists, and with no paths of its own.
 [tool.mypy]
@@ -14,7 +17,7 @@ platform = "linux"
 follow_imports = "silent"
 
 [[tool.mypy.overrides]]
-module = ["pytest_homeassistant_custom_component.*"]
+module = ["pytest_homeassistant.*"]
 follow_untyped_imports = true
 
 # Pyright is the CLI engine behind VS Code's Pylance extension, and the validate hook runs it too.
@@ -227,9 +230,6 @@ split-on-trailing-comma = false
 # Allow relative imports within the integration package and within tests
 "custom_components/*/*" = ["TID252"]
 "tests/components/*/*" = ["TID252"]
-# The vendored aiovantage pull request code stays as upstream wrote it, so a diff against the pull request is clean.
-# Upstream documents its classes by field, not by docstring.
-"custom_components/*/aiovantage_diag/*" = ["D101"]
 
 [tool.ruff.lint.mccabe]
 max-complexity = 25

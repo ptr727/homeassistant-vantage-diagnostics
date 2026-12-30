@@ -9,7 +9,7 @@ description: Read .github/ha-test-versions.json and emit the pytest legs as the 
 
 outputs:
   matrix:
-    description: JSON array of leg objects, each with label, ha-version, and pytest-hacc-version, for the install-test-deps hook.
+    description: JSON array of leg objects, each with label and ha-version, for the install-test-deps hook.
     value: ${{ steps.build.outputs.matrix }}
 
 runs:
@@ -23,14 +23,14 @@ runs:
       run: |
         set -Eeuo pipefail
         matrix=$(jq -c '
-          def leg($label): { "label": $label, "ha-version": .ha, "pytest-hacc-version": ."pytest-hacc" };
+          def leg($label): { "label": $label, "ha-version": . };
           [
             (.minimum         | leg("minimum")),
             (."latest-stable" | leg("latest-stable"))
           ]
           + (if ."latest-beta" then [ ."latest-beta" | leg("latest-beta") ] else [] end)
-          | if all(.[]; (."ha-version" | type == "string" and test("\\S")) and (."pytest-hacc-version" | type == "string" and test("\\S")))
-            then . else error("every ha-test-versions.json slot needs a non-empty ha and pytest-hacc string") end
+          | if all(.[]; ."ha-version" | type == "string" and test("\\S"))
+            then . else error("every ha-test-versions.json slot needs a non-empty version string") end
         ' .github/ha-test-versions.json)
         echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
         echo "Matrix: $matrix"

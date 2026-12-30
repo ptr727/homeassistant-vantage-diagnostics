@@ -5,7 +5,9 @@ Home Assistant integration adding controller diagnostics to the Vantage InFusion
 **This integration requires the [Vantage InFusion][vantage-integration-link] integration by loopj to be installed and set up first.**
 It adds diagnostics alongside that integration and does not replace it.
 It reuses the stock integration's configuration and opens one extra connection of its own for the trigger and system log events.
-It installs through the Home Assistant Marketplace as a custom repository.
+It installs through the Home Assistant Marketplace.
+
+<!-- ha-marketplace:exclude-start -->
 
 ## Build and Distribution <!-- omit from toc -->
 
@@ -25,38 +27,46 @@ It installs through the Home Assistant Marketplace as a custom repository.
 
 ### Release Notes <!-- omit from toc -->
 
-**Version 0.1**:
+**Version 0.2**:
 
-- `vantage_trigger` events for each task a controller object starts, and `vantage_system_log` events for notable system log entries.
-- Logbook entries for the trigger and system log events, with a trigger also shown on its source's stock entity where it has one.
-- Module connectivity, hardware model, hardware revision, firmware version and bus error sensors, attached to the stock module devices.
-- Event stream, host and IP address sensors on the controller device.
-- The `get_trigger_history`, `get_system_log` and `get_module_status` response-only services.
-- A module fault report, fired as a `vantage_module_fault` event when a module loses a line feed or drops off its bus. A `vantage_module_recovered` event, a **Last fault** sensor per module and the `get_fault_report` service go with it.
-- A `side_effect` flag on each out-of-range and back-in-range trigger, telling a trip's side effects from genuine readings.
-- A `module_id` on each out-of-range and back-in-range trigger, naming the module its sensor sits on.
-- The **Vantage module fault** blueprint, which notifies on module faults, recoveries and genuine range readings.
+- **Breaking**: every event takes this integration's own prefix, so an automation, script or dashboard that listens for one needs the new name.
+  - `vantage_trigger` is `vantage_diagnostics_trigger`.
+  - `vantage_system_log` is `vantage_diagnostics_system_log`.
+  - `vantage_module_fault` is `vantage_diagnostics_module_fault`.
+  - `vantage_module_recovered` is `vantage_diagnostics_module_recovered`.
+- **Breaking**: re-import the **Vantage module fault** blueprint, since the earlier version listens for the old names.
+- A diagnostics download for bug reports, without the controller's address or the names in your Vantage project.
+- Home Assistant 2026.11 is the minimum version.
+- Adding this integration before the Vantage InFusion one says to set that one up first, where it failed with an unknown error.
+- The logbook no longer describes trigger and system log events recorded under the old names.
 
 See [Release History][history] for complete release notes and older versions.
 
 ## Table of Contents <!-- omit from toc -->
 
 - [Overview](#overview)
+- [Requirements](#requirements)
 - [Events](#events)
-  - [`vantage_trigger`](#vantage_trigger)
-  - [`vantage_system_log`](#vantage_system_log)
-  - [`vantage_module_fault`](#vantage_module_fault)
-  - [`vantage_module_recovered`](#vantage_module_recovered)
+  - [`vantage_diagnostics_trigger`](#vantage_diagnostics_trigger)
+  - [`vantage_diagnostics_system_log`](#vantage_diagnostics_system_log)
+  - [`vantage_diagnostics_module_fault`](#vantage_diagnostics_module_fault)
+  - [`vantage_diagnostics_module_recovered`](#vantage_diagnostics_module_recovered)
 - [Entities](#entities)
 - [Services](#services)
 - [Blueprints](#blueprints)
 - [Installation](#installation)
 - [Configuration](#configuration)
+- [Examples](#examples)
+- [Known Limitations](#known-limitations)
+- [Troubleshooting](#troubleshooting)
+- [Removal](#removal)
 - [Questions or Issues](#questions-or-issues)
 - [Development Environment Setup](#development-environment-setup)
 - [Contributing](#contributing)
 - [3rd Party Tools](#3rd-party-tools)
 - [License](#license)
+
+<!-- ha-marketplace:exclude-end -->
 
 ## Overview
 
@@ -64,16 +74,32 @@ This integration adds controller diagnostics to a Home Assistant instance that a
 The stock integration must be installed and loaded first, and the setup flow aborts until it is.
 This integration has no connection settings of its own and takes the host and credentials from the stock integration.
 It declares no `requirements`, so it runs on the `aiovantage` version the stock integration installs.
-The diagnostic protocol code that `aiovantage` does not release yet is vendored in `custom_components/vantage_diagnostics/aiovantage_diag/`.
+The controller's diagnostic protocol, which `aiovantage` does not cover, is part of this integration, in `custom_components/vantage_diagnostics/aiovantage_diag/`.
 If the stock integration is reloaded, this integration reloads with it.
 
 It adds the following, each described in its own section below:
 
-- **Events**: `vantage_trigger`, `vantage_system_log`, `vantage_module_fault` and `vantage_module_recovered`, fired on the Home Assistant event bus.
+- **Events**: `vantage_diagnostics_trigger`, `vantage_diagnostics_system_log`, `vantage_diagnostics_module_fault` and `vantage_diagnostics_module_recovered`, fired on the Home Assistant event bus.
 - **Entities**: diagnostic sensors on the stock integration's module and controller devices.
 - **Services**: four response-only services that read the controller's trigger history, system log and module status, and return each module's last fault report.
 
 This repository also holds automation blueprints that use them, described under [Blueprints](#blueprints).
+
+Use it to:
+
+- Get a notification when a module's breaker trips, naming the line feed the controller reports lost and, on an SDM-12, the loads on it.
+- Find out which keypad button, timer or sensor started a task, and when.
+- Watch for warnings and errors the controller logs, without opening Design Center.
+- Keep a record of each module's hardware, firmware and bus errors.
+
+## Requirements
+
+- Home Assistant 2026.11 or later.
+- The [Vantage InFusion][vantage-integration-link] integration by loopj, set up and loaded. This integration is tested with its version 0.16.0.
+- A Vantage InFusion controller that the stock integration connects to. The trigger and system log events also need controller firmware with the enhanced log.
+
+Every module in the controller's project gets the module entities, whatever its model.
+Matching loads to a line feed is known for the SDM-12 only, as [Known Limitations](#known-limitations) says.
 
 ## Events
 
@@ -82,9 +108,8 @@ On older firmware the integration logs that no trigger or system log events will
 There, only a module dropping off its bus starts a module fault.
 Each event carries the `host` of the controller this integration connects to.
 On a project with several masters, the stream also carries the other masters' events, and they carry that same `host`.
-They keep the names the earlier fork of the stock integration fired, so automations written for that fork keep working.
 
-### `vantage_trigger`
+### `vantage_diagnostics_trigger`
 
 Fired each time a controller object, such as a button, a timer or a sensor, starts a task.
 A button with no task assigned fires nothing.
@@ -99,7 +124,7 @@ A button with no task assigned fires nothing.
 | `param1`, `param2` | The trigger's two parameters, whose meaning depends on its kind |
 | `entity_id` | The stock integration's entity for the source object, present only when it has one, such as a dry contact. A button has none |
 | `module_id` | On an `out_of_range` or `in_range` trigger only, the VID of the module the source sensor sits on, null for a sensor on no module |
-| `side_effect` | On an `out_of_range` or `in_range` trigger only, whether the module losing or regaining power explains it rather than a genuine reading. See [`vantage_module_fault`](#vantage_module_fault) |
+| `side_effect` | On an `out_of_range` or `in_range` trigger only, whether the module losing or regaining power explains it rather than a genuine reading. See [`vantage_diagnostics_module_fault`](#vantage_diagnostics_module_fault) |
 
 For example, a press on a keypad button might fire `trigger_type: button_down`, `source_name: Button 2`, `source_path: [Button 2, Hall Keypad]` and `task_name: Hall Lights`.
 
@@ -108,7 +133,7 @@ For example, `Button 2 on Hall Keypad started task Hall Lights (button down)`.
 A trigger with an `entity_id` also shows in that entity's logbook.
 A busy program can add many entries a minute.
 
-### `vantage_system_log`
+### `vantage_diagnostics_system_log`
 
 Fired for each notable system log entry: every warning, error and fatal entry, and the module online, offline and status entries.
 Compiler warnings from a program write are dropped.
@@ -124,7 +149,7 @@ A burst of warnings of one shape fires once, then once an hour while the burst c
 The logbook shows each one as `Vantage`, with its type and message.
 A module online or offline entry also updates that module's connectivity sensor at once.
 
-### `vantage_module_fault`
+### `vantage_diagnostics_module_fault`
 
 Fired when a module faults, such as when its breaker trips, carrying a report of the module's state at the fault.
 A fault starts with whichever of these comes first:
@@ -174,7 +199,7 @@ A load change shows only if it happened while the entry was loaded.
 The entry reloads whenever the stock entry does, which also clears what it saw of the loads.
 
 When a module loses power, each of its range-monitored sensors raises an out-of-range trigger, 6 to 36 seconds after the fault starts.
-So each `out_of_range` and `in_range` `vantage_trigger` carries `side_effect`.
+So each `out_of_range` and `in_range` `vantage_diagnostics_trigger` carries `side_effect`.
 An `out_of_range` trigger is a side effect when its module is off the bus, or a fault started on it in the last 2 minutes.
 An `in_range` trigger is a side effect when its module joined or left the bus in the last 5 minutes.
 It is also one when a fault started on the module in the last 2 minutes.
@@ -188,7 +213,7 @@ An automation that drops each trigger with `side_effect: true` is left with the 
 The report is kept across a restart, so a fault that spans one still recovers.
 The **Last fault** sensor and the `get_fault_report` service read the stored report.
 
-### `vantage_module_recovered`
+### `vantage_diagnostics_module_recovered`
 
 Fired when a faulted module comes back on its bus, such as when its breaker is reset.
 A module that came back while Home Assistant was down recovers at the first bus read after the restart.
@@ -227,8 +252,11 @@ The module entities read the enclosure buses every 60 seconds, and only while at
 A module online or offline log refreshes them at once.
 A module missing from one read stays online until a second read confirms it.
 So a module re-announcing itself after a program write does not flicker off.
-The module entities keep their last values while a module is off the bus or its enclosure can't be read.
-They go unavailable while the event stream is down, or when no enclosure at all can be read.
+While a module is off the bus, its **Connectivity** sensor is off.
+While its enclosure can't be read, that sensor is unknown.
+The hardware model, hardware revision, firmware version and bus error sensors keep their last values in both cases.
+A restart or reload clears those values, so they are unknown until the module is next read.
+All of these go unavailable while the event stream is down, or when no enclosure at all can be read.
 The **Last fault** sensor reads the stored report instead, so it stays available then.
 
 The event stream is a second Host Command session, apart from the stock integration's, and the trigger and system log events arrive on it.
@@ -249,10 +277,10 @@ The module status service lists every module even when no enclosure could be rea
 
 | Service | Fields | Returns |
 | --- | --- | --- |
-| `vantage_diagnostics.get_trigger_history` | `limit`, entries per master, default 100 | `entries`: the trigger history, newest last, with the `vantage_trigger` fields other than `entity_id`, `module_id` and `side_effect`, plus `time` and `master`. Times are the controller's local time |
+| `vantage_diagnostics.get_trigger_history` | `limit`, entries per master, default 100 | `entries`: the trigger history, newest last, with the `vantage_diagnostics_trigger` fields other than `entity_id`, `module_id` and `side_effect`, plus `time` and `master`. Times are the controller's local time |
 | `vantage_diagnostics.get_system_log` | `limit`, entries per master, default 100 | `entries`: the system log, newest last, with `time`, `master`, `type`, `source` and `message` |
 | `vantage_diagnostics.get_module_status` | None | `modules`: each module with `module_id`, `module_name`, `online`, `address`, `model`, `revision`, `version`, `status` and `errors` |
-| `vantage_diagnostics.get_fault_report` | `module_id`, optional | `reports`: the last fault report of the module with that VID, or of every module that has faulted. Each has the fields of [`vantage_module_fault`](#vantage_module_fault) as they stand now |
+| `vantage_diagnostics.get_fault_report` | `module_id`, optional | `reports`: the last fault report of the module with that VID, or of every module that has faulted. Each has the fields of [`vantage_diagnostics_module_fault`](#vantage_diagnostics_module_fault) as they stand now |
 
 The module status service reads the bus whether or not any module entity is enabled.
 Its `online` is null for a module whose enclosure could not be read.
@@ -268,23 +296,91 @@ Each names its source, so **Re-import blueprint** in its menu fetches the latest
 | --- | --- |
 | [Vantage module fault][blueprint-module-fault] | Notifies when a module faults, such as when its breaker trips, and when it recovers. It also notifies on genuine out-of-range and back-in-range readings, and drops the readings the integration flags as side effects of a module fault. Its doc walks through a tripped module breaker |
 
+<!-- ha-marketplace:exclude-start -->
+
 ## Installation
 
 Install and set up the [Vantage InFusion][vantage-integration-link] integration by loopj first, and wait for it to load, then follow these steps.
-Home Assistant 2026.11 folded HACS into Core as the built-in Marketplace.
-On 2026.10, which is the minimum, install through HACS instead.
+The Marketplace is built into Home Assistant 2026.11 and later, where it replaced HACS.
 
 1. Confirm the Vantage InFusion integration is installed and shows as loaded under **Settings -> Devices & Services**.
-1. On 2026.11 or later, open **Settings -> Marketplace**. On 2026.10, open **HACS -> Custom repositories**.
-1. Add `https://github.com/ptr727/homeassistant-vantage-diagnostics` as a custom repository with category **Integration**.
+1. Open this repository in the Marketplace with the button below. Or open **Settings -> Marketplace**, select **Add from link**, and enter `https://github.com/ptr727/homeassistant-vantage-diagnostics`.
+   The Marketplace asks you to connect a GitHub account first if you have not.
 1. Install **Vantage Diagnostics** and restart Home Assistant.
 1. Open **Settings -> Devices & Services -> Add Integration** and add **Vantage Diagnostics**.
 
+[![Open this repository in the Marketplace][marketplace-shield]][marketplace-link]
+
+<!-- ha-marketplace:exclude-end -->
+
 ## Configuration
 
-This integration has no configuration of its own.
+After you install it and restart Home Assistant, add **Vantage Diagnostics** under **Settings -> Devices & Services -> Add Integration**.
+It has no configuration of its own.
 It takes the connection settings of the stock Vantage InFusion integration, which must be set up and loaded before you add this one.
 With several stock entries loaded, the setup flow asks which controller to add diagnostics to.
+
+## Examples
+
+This automation shows a notification for each error the controller logs:
+
+```yaml
+triggers:
+  - trigger: event
+    event_type: vantage_diagnostics_system_log
+    event_data:
+      type: error
+actions:
+  - action: persistent_notification.create
+    data:
+      title: Vantage controller error
+      message: "{{ trigger.event.data.message }}"
+```
+
+This script lists the modules that are off their bus:
+
+```yaml
+sequence:
+  - action: vantage_diagnostics.get_module_status
+    response_variable: status
+  - action: persistent_notification.create
+    data:
+      title: Vantage modules off the bus
+      message: >-
+        {{ status.modules | selectattr('online', 'eq', false)
+           | map(attribute='module_name') | join(', ') or 'No module found off its bus' }}
+```
+
+## Known Limitations
+
+- It stops working whenever the stock integration does. That one is a separate project, so a Home Assistant release that breaks it breaks this one too.
+- Controller firmware without the enhanced log sends no trigger or system log events. The entities and services still work there.
+- Triggers and log entries that happen while the event stream is down fire no events later. The `get_trigger_history` and `get_system_log` services still return them, while the controller holds them.
+- Which loads a line feed powers is known for the SDM-12 only. A fault report for another module lists its loads without their line feed.
+- A load's level is what the controller commanded. The modules measure power for each line feed, not for each load.
+- The range triggers need monitoring set up in Design Center, and the `module_alert` trigger needs a task assigned to the module's Alert event.
+
+## Troubleshooting
+
+| What you see | What to do |
+| --- | --- |
+| Adding it says to set up the Vantage InFusion integration first | Set up that integration and wait until it shows as loaded, then add this one again |
+| The entry says to install or update the Vantage InFusion integration | That integration is missing or too old. Install or update it, then restart Home Assistant |
+| The entry says the Vantage InFusion entry was removed | Delete this entry, then add it again to attach it to the new one |
+| Every entity is unavailable, the **Event stream** sensor included | The entry could not set up, and its line under **Settings -> Devices & Services** says why. It retries by itself when the Vantage InFusion integration is not loaded or the controller does not answer. The rows above cover the other reasons |
+| Only the module entities are unavailable | Check the **Event stream** sensor. While it is off the controller is unreachable, and it reconnects by itself. While it is on, no enclosure could be read, and the Home Assistant log names the error |
+| No trigger or system log events fire | The controller's firmware may lack the enhanced log. The diagnostics file shows this as `enhanced_log: false` |
+| A name reads `VID` and a number | The object has no name, or the controller did not answer when it was asked. A name that could not be read is asked for again the next time it is needed |
+| An automation stopped firing after an update to 0.2 | The events have new names, listed in the [Release History][history]. Re-import the blueprint if you use it |
+
+## Removal
+
+1. Open **Settings -> Devices & Services**, select **Vantage Diagnostics**, and delete each of its entries. That also deletes their stored fault reports.
+1. Open **Vantage Diagnostics** in **Settings -> Marketplace** and uninstall it.
+1. Restart Home Assistant.
+1. Delete or change each automation, script and dashboard that uses its events, entities or services.
+
+The stock Vantage InFusion integration, its devices and its entities stay as they are.
 
 ## Questions or Issues
 
@@ -292,7 +388,10 @@ With several stock entries loaded, the setup flow asks which controller to add d
   - This repository takes bug reports only. See [`CONTRIBUTING.md`][contributing] for what a report needs.
   - Check the existing [Issues][issues-link] tracker for known problems.
   - If the issue is unique and a bug, file it in [Issues][issues-link], and include all pertinent steps to reproduce the issue.
-  - Attach a debug log to the report. Open **Settings -> Devices & services**, select this integration, and select **Enable debug logging** in its three-dot menu. Reproduce the issue, select **Disable debug logging** in the same menu, and download the log. The log can hold controller addresses and the names in your Vantage project, so remove private details before you post it.
+  - Attach the diagnostics file to the report. Open **Settings -> Devices & services**, select this integration, and select **Download diagnostics** in the three-dot menu of its entry. The file leaves out the controller's address and the names in your Vantage project, and identifies each object by its Vantage ID (VID).
+  - Attach a debug log as well when the problem can be reproduced. Open **Settings -> Devices & services**, select this integration, and select **Enable debug logging** in its three-dot menu. Reproduce the issue, select **Disable debug logging** in the same menu, and download the log. The log can hold controller addresses and the names in your Vantage project, so remove private details before you post it.
+
+<!-- ha-marketplace:exclude-start -->
 
 ## Development Environment Setup
 
@@ -339,12 +438,14 @@ The third-party tools, libraries, and actions this project depends on.
 - [pyright][pyright-link]: Static type checker for Python.
 - [pytest][pytest-link]: Test framework for Python.
 - [pytest-cov][pytest-cov-link]: Coverage plugin for pytest.
-- [pytest-homeassistant-custom-component][pytest-homeassistant-custom-component-link]: Test harness for Home Assistant custom integrations.
+- [pytest-homeassistant][pytest-homeassistant-link]: Home Assistant's test harness for custom integrations.
 - [Qodo][qodo-link]: AI code review service.
 - [ruff][ruff-link]: Python linter and formatter.
 - [ShellCheck][shellcheck-link]: Shell script linter.
 - [shfmt][shfmt-link]: Shell script formatter.
 - [uv][uv-link]: Python package and project manager.
+
+<!-- ha-marketplace:exclude-end -->
 
 ## License
 
@@ -357,6 +458,7 @@ Licensed under the [MIT License][license]\
 [coverage-shield]: https://img.shields.io/codecov/c/github/ptr727/homeassistant-vantage-diagnostics?logo=codecov&label=Coverage
 [lastcommit-shield]: https://img.shields.io/github/last-commit/ptr727/homeassistant-vantage-diagnostics?logo=github&label=Last%20Commit
 [license-shield]: https://img.shields.io/github/license/ptr727/homeassistant-vantage-diagnostics?label=License
+[marketplace-shield]: https://my.home-assistant.io/badges/marketplace_repository.svg
 [prereleaseversion-shield]: https://img.shields.io/github/v/release/ptr727/homeassistant-vantage-diagnostics?include_prereleases&filter=*-g*&label=GitHub%20Pre-Release&logo=github&color=orange
 [releaseversion-shield]: https://img.shields.io/github/v/release/ptr727/homeassistant-vantage-diagnostics?logo=github&label=GitHub%20Release
 
@@ -366,6 +468,7 @@ Licensed under the [MIT License][license]\
 [commits-link]: https://github.com/ptr727/homeassistant-vantage-diagnostics/commits/main
 [github-link]: https://github.com/ptr727/homeassistant-vantage-diagnostics
 [issues-link]: https://github.com/ptr727/homeassistant-vantage-diagnostics/issues
+[marketplace-link]: https://my.home-assistant.io/redirect/marketplace_repository/?owner=ptr727&repository=homeassistant-vantage-diagnostics&category=integration
 [releases-link]: https://github.com/ptr727/homeassistant-vantage-diagnostics/releases
 
 <!-- Repo -->
@@ -406,7 +509,7 @@ Licensed under the [MIT License][license]\
 [pre-commit-link]: https://pre-commit.com/
 [pyright-link]: https://github.com/microsoft/pyright
 [pytest-cov-link]: https://github.com/pytest-dev/pytest-cov
-[pytest-homeassistant-custom-component-link]: https://github.com/MatthewFlamm/pytest-homeassistant-custom-component
+[pytest-homeassistant-link]: https://github.com/home-assistant/core/tree/dev/packages/pytest-homeassistant
 [pytest-link]: https://docs.pytest.org/
 [qodo-link]: https://www.qodo.ai/
 [ruff-link]: https://docs.astral.sh/ruff/

@@ -1,12 +1,4 @@
-"""Trigger and system log events parsed from the enhanced log.
-
-Vendored from the src/aiovantage/events.py of two loopj/aiovantage pull requests.
-TriggerReceived is from pull request 407, head commit 04aefb748eadb9ebd841c4ae7aaebd7957661616.
-SystemLogReceived is from pull request 408, head commit 5187274d000e63d16d54eeefd4268ffaacf1624c.
-Their classes are unchanged, apart from the wording of one comment. The two subscribe functions at the end are the pull
-requests' EventStream.subscribe_triggers and EventStream.subscribe_system_log,
-moved to functions because the installed EventStream does not carry them.
-"""
+"""Trigger and system log events parsed from the enhanced log."""
 
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
@@ -21,7 +13,7 @@ from .log_types import SysLogType, TriggerType
 class TriggerReceived:
     """An object triggering a task, from the "EVENT" enhanced log.
 
-    Passed to the callbacks of `EventStream.subscribe_triggers`, rather than emitted.
+    Passed to the callbacks of `subscribe_triggers`, rather than emitted by the event stream.
     """
 
     source: int
@@ -31,7 +23,7 @@ class TriggerReceived:
     """The VID of the task that was started."""
 
     event: int
-    """The type of the trigger, see `aiovantage.config_client.TriggerType`."""
+    """The type of the trigger, see `TriggerType`."""
 
     param1: int
     """The first trigger parameter."""
@@ -71,11 +63,11 @@ class TriggerReceived:
 class SystemLogReceived:
     """A system log, from the "SYSTEM" enhanced log.
 
-    Passed to the callbacks of `EventStream.subscribe_system_log`, rather than emitted.
+    Passed to the callbacks of `subscribe_system_log`, rather than emitted by the event stream.
     """
 
     type: int
-    """The type of the log, see `aiovantage.config_client.SysLogType`."""
+    """The type of the log, see `SysLogType`."""
 
     source: str
     """The source of the log, eg. "Controller"."""

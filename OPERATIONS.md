@@ -47,6 +47,7 @@ Since every entity starts enabled, a new entry polls from setup.
 The IP address sensor reads the event stream socket's peer at each connect, and keeps the last address while the stream is down.
 Every module entity but the last fault sensor goes unavailable while the event stream is down, or when no enclosure at all can be read.
 A module in an enclosure that can't be read keeps its last values, and its connectivity sensor turns unknown.
+The last values are held in memory, so after a restart or reload they are unknown until the module is next read.
 The event stream sensor turns off when the stream drops after setup.
 If the stream can't connect at setup, the entry retries and every entity stays unavailable.
 So an alert on the stream watches for both off and unavailable.
@@ -56,7 +57,8 @@ The last fault sensor reads the stored fault report and never polls.
 ### Checking a Module After a Swap
 
 1. Check that the module's **Hardware model**, **Hardware revision** and **Firmware version** sensors are enabled and hold values while the module still answers on the bus.
-   A module already off the bus reports nothing, so its sensors stay unknown and `vantage_diagnostics.get_module_status` returns null for those fields.
+   A module already off the bus reports nothing, so `vantage_diagnostics.get_module_status` returns null for those fields.
+   Its sensors still hold the last values, unless Home Assistant restarted or the entry reloaded after the module dropped off.
    Their values rarely change, so the recorder holds a value only from the last change or restart, and purges it after its keep days.
    So also note what `vantage_diagnostics.get_module_status` returns for the module, as the baseline that outlasts the recorder.
 1. After the swap, compare the sensors' new values with the noted values, or with their history where the recorder still holds it.
@@ -79,11 +81,13 @@ The integration lives in `custom_components/vantage_diagnostics/`.
 It follows one loaded stock `vantage` entry and reuses its client for requests.
 It owns a second event stream for the trigger and system log lines, which the stock client must not subscribe to.
 
-- `__init__.py`: setup, the stock-entry watcher that reloads this entry, and the unload order.
+- `__init__.py`: the entry points Home Assistant calls.
+  It must load without aiovantage, which only the stock integration installs, so it imports `setup.py` when an entry is set up.
+- `setup.py`: setup, the stock-entry watcher that reloads this entry, and the unload order.
 - `config_flow.py`: picks the loaded stock entry to follow.
 - `rpc.py`: runs every request on the stock config connection in a shielded task, so a cancel never leaves a reply unread.
 - `names.py`: resolves object names, from the stock client or by request.
-- `triggers.py`, `system_log.py`, `ordered.py`: fire the `vantage_trigger` and `vantage_system_log` events in arrival order.
+- `triggers.py`, `system_log.py`, `ordered.py`: fire the `vantage_diagnostics_trigger` and `vantage_diagnostics_system_log` events in arrival order.
 - `module_status.py`: reads the enclosure buses for the module entities and the status service.
   It tells the fault tracker when a module joins or leaves its bus.
 - `fault_report.py`: starts a module fault from the line feed warning, the module alert or a held bus drop.
@@ -93,8 +97,11 @@ It owns a second event stream for the trigger and system log lines, which the st
 - `binary_sensor.py`: the module connectivity sensors and the event stream sensor.
 - `sensor.py`: the module hardware, firmware, bus error and last fault sensors and the controller host and IP address sensors.
 - `diagnostic_services.py`, `module_status_service.py`, `fault_report_service.py`: the response-only services.
+- `diagnostics.py`: the diagnostics download, which hides the host and every project name and keeps the VIDs.
+  It must load without aiovantage too.
 - `logbook.py`: describes the trigger and system log events.
   `triggers.py` adds the `entity_id` of the stock entity whose unique ID is the source VID, so that entity's logbook shows the trigger too.
-- `aiovantage_diag/`: protocol code vendored from loopj/aiovantage pull requests, always used instead of aiovantage's own.
+- `aiovantage_diag/`: the controller's diagnostic protocol, which aiovantage does not cover, built on its config client and event stream.
+  It was first proposed to aiovantage as pull requests, and is maintained here instead.
 
 Tests live in `tests/components/vantage_diagnostics/` and run against fakes of the stock client and the event stream.

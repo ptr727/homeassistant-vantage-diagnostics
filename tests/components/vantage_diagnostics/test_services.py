@@ -375,7 +375,7 @@ async def test_two_controllers_are_merged(
     init_integration: MockConfigEntry,
     fake_stream: type[FakeEventStream],
 ) -> None:
-    """Test that a call reads every loaded companion entry, like the fork did."""
+    """Test that a call reads every loaded companion entry."""
     other_client = FakeClient()
     other_client.host = "192.0.2.11"
     other_stock = add_vantage_entry(hass, other_client)
