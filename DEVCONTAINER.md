@@ -57,7 +57,8 @@ Set up the following on the **host** before opening the devcontainer:
 - **On WSL**, Docker Desktop's [WSL integration][docker-wsl] enabled.
 - **The bind-mounted host paths.** A missing path fails the container build. The paths are `~/.ssh/id_ed25519.pub`, `~/.config/git/allowed_signers`, and `~/.config/gh`.
 
-If you do not sign commits or do not want the mounts, remove the `mounts` block from `.devcontainer.json` locally.
+If you do not sign commits or do not want the host mounts, remove those three entries from `mounts` in `.devcontainer.json` locally.
+Keep the `.venv` volume, which the container's setup needs.
 You can also work on a plain Linux or WSL2 host instead.
 
 [docker-wsl]: https://docs.docker.com/desktop/wsl/

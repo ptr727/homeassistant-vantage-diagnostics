@@ -305,7 +305,7 @@ An overlap with `WORKFLOW.md` resolves **by subject**, never by blanket preceden
 
 ## Devcontainer
 
-Contributors commit to this repo with signed commits, and branch protection rejects an unsigned commit on `develop` and `main` alike. [`.devcontainer.json`](./.devcontainer.json) provisions the toolchain (Python, uv, Node, and shellcheck), runs [`scripts/setup`](./scripts/setup) on creation, and forwards port 8123 for the Home Assistant web UI. Commits are SSH-signed through the host's forwarded `ssh-agent`, so the private key never enters the container. `gh` uses the mounted host configuration, so it is signed in only when the host keeps its token in a file. On a host with a credential store, run `gh auth login` inside the container. The dev loop and host prerequisites are in [`DEVCONTAINER.md`](./DEVCONTAINER.md). A native Linux or WSL2 host works as well.
+Contributors commit to this repo with signed commits, and branch protection rejects an unsigned commit on `develop` and `main` alike. [`.devcontainer.json`](./.devcontainer.json) provisions the toolchain (Python, uv, Node, and shellcheck), runs [`scripts/setup`](./scripts/setup) on creation, and forwards port 8123 for the Home Assistant web UI. Commits are SSH-signed through the host's forwarded `ssh-agent`, so the private key never enters the container. `gh` uses the mounted host configuration, so it is signed in only when the host keeps its token in a file. That mount is writable, so a `gh auth login` inside the container leaves its token in the host's configuration as plain text. On a host with a credential store, run `gh` on the host instead. The dev loop and host prerequisites are in [`DEVCONTAINER.md`](./DEVCONTAINER.md). A native Linux or WSL2 host works as well.
 
 ## Editor and Tasks
 
@@ -329,10 +329,12 @@ Every repo's GitHub repository details (the About panel) follow a fixed conventi
 - [`OPERATIONS.md`](./OPERATIONS.md): this repo's own runbooks, verification procedures, and configuration layout. Anything this repo knows that the fleet does not lives here rather than in a carried file.
 - [`DEVCONTAINER.md`](./DEVCONTAINER.md): the devcontainer dev loop, debugging, and host prerequisites.
 - [`README.md`](./README.md), [`HISTORY.md`](./HISTORY.md): the user documentation and the release history.
-- [`custom_components/vantage_diagnostics/`](./custom_components/vantage_diagnostics/): the integration itself, loaded by Home Assistant from that path and never built into a wheel. Its `manifest.json` carries a placeholder `version` the release build stamps. [`OPERATIONS.md`](./OPERATIONS.md) "Configuration Layout" lists the modules.
+- [`CONTRIBUTING.md`](./CONTRIBUTING.md): who may open a pull request, and what one needs.
+- [`custom_components/vantage_diagnostics/`](./custom_components/vantage_diagnostics/): the integration itself, loaded by Home Assistant from that path and never built into a wheel. Its `manifest.json` carries a placeholder `version` the release build stamps. [`OPERATIONS.md`](./OPERATIONS.md) "Configuration Layout" describes the main modules.
 - [`blueprints/automation/vantage_diagnostics/`](./blueprints/automation/vantage_diagnostics/): the automation blueprints users import, each with its own guide.
 - [`tests/`](./tests/): the `pytest-homeassistant` suite under `tests/components/vantage_diagnostics/`.
 - [`scripts/`](./scripts/): this repo's own bash dev loop (`setup`, `fix`, `lint`, `develop`, `init-config`). Distinct from the hub's `scripts/`, which is hub-hosted and reached rather than carried, per "Hub-Hosted Tooling".
+- [`hub_fetch_run.py`](./hub_fetch_run.py): runs a hub-hosted script, such as the commit hooks' gates. Carried byte for byte, so a fix belongs in the hub rather than in this copy.
 - `config/`: the local Home Assistant configuration `scripts/init-config` seeds for `scripts/develop`. Gitignored and never committed.
 - [`.github/ha-test-versions.json`](./.github/ha-test-versions.json): the Home Assistant versions the tests run on.
 - [`.github/actions/`](./.github/actions/): the `ha-test-matrix` action, and the hooks the hub tasks run. Those hooks are `build-release-asset`, `install-test-deps`, and `validate`.
