@@ -1,17 +1,14 @@
 """The diagnostics download, for attaching to a bug report."""
 
-from importlib.metadata import PackageNotFoundError, version
-from typing import TYPE_CHECKING, Any
+from importlib.metadata import version
+from typing import Any
 
 from homeassistant.components.diagnostics.util import async_redact_data  # pyright: ignore[reportUnknownVariableType] - Home Assistant's async_redact_data has an overload taking a bare Mapping
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
 
+from .config_entry import VantageDiagnosticsConfigEntry, VantageDiagnosticsData
 from .helpers import module_fields, parent_vid
-
-# The aiovantage library is missing when the stock integration is, and the download still has to work then
-if TYPE_CHECKING:
-    from .config_entry import VantageDiagnosticsConfigEntry, VantageDiagnosticsData
 
 # Every name in the fault reports comes from the user's project, and a read's error can quote the host.
 # VIDs stay, so the parts of a report can still be matched to each other.
@@ -24,13 +21,6 @@ TO_REDACT = {
     "source_name",
     "task_name",
 }
-
-
-def _aiovantage_version() -> str | None:
-    try:
-        return version("aiovantage")
-    except PackageNotFoundError:
-        return None
 
 
 def _modules(data: VantageDiagnosticsData) -> list[dict[str, Any]]:
@@ -75,7 +65,7 @@ async def async_get_config_entry_diagnostics(
     """Return what the integration last saw, with nothing read from the controller."""
     result: dict[str, Any] = {
         "entry_state": entry.state.value,
-        "aiovantage": await hass.async_add_executor_job(_aiovantage_version),
+        "aiovantage": await hass.async_add_executor_job(version, "aiovantage"),
     }
     if entry.state is not ConfigEntryState.LOADED:
         return result

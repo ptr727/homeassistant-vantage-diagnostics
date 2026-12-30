@@ -4,8 +4,8 @@ description: Install one HA test matrix leg's Home Assistant and pytest harness 
 # The hub validate task's unit-test job calls this hook once per test-matrix leg.
 # It runs after the job installs requirements*.txt into .venv and before pytest runs without re-syncing.
 # The leg comes from the ha-test-matrix action, so its fields are the ones that action writes.
-# This integration declares no requirements of its own, so no library leg exists.
-# The aiovantage pin in requirements-test.txt stands in for the version the stock integration installs.
+# The manifest accepts any aiovantage from a minimum up, and the stock integration's exact pin decides the version installed.
+# The aiovantage pin in requirements-test.txt follows that pin, so no library leg exists.
 
 inputs:
   leg:

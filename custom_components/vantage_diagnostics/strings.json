@@ -2,16 +2,64 @@
   "config": {
     "step": {
       "user": {
-        "title": "Vantage Diagnostics",
-        "description": "Choose the Vantage InFusion controller to add diagnostics to.",
+        "title": "Connect to the controller",
+        "description": "Enter the IP address or host name of a Vantage InFusion controller that the Vantage InFusion integration already has.",
         "data": {
-          "vantage_entry_id": "Vantage controller"
+          "host": "Host"
+        },
+        "data_description": {
+          "host": "The IP address or host name of the controller, such as the one the Vantage InFusion integration uses."
+        }
+      },
+      "zeroconf_confirm": {
+        "title": "Discovered Vantage controller",
+        "description": "Add diagnostics to the Vantage controller at {host}?"
+      },
+      "auth": {
+        "title": "Sign in to the controller",
+        "description": "Enter the login of the Vantage controller at {host}. Use the same login as for the Vantage InFusion integration. Home Assistant keeps each integration's login separate, so this one asks for it too.",
+        "data": {
+          "username": "Username",
+          "password": "Password"
+        },
+        "data_description": {
+          "username": "The username of a user in your Vantage project.",
+          "password": "The password of that user."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Sign in to the controller again",
+        "description": "Vantage Diagnostics needs the controller's login. Confirm its IP address or host name, then enter the login.",
+        "data": {
+          "host": "Host"
+        },
+        "data_description": {
+          "host": "The IP address or host name of the controller, such as the one the Vantage InFusion integration uses."
+        }
+      },
+      "reconfigure": {
+        "title": "Change the connection",
+        "description": "Enter the controller's current IP address or host name, then its login.",
+        "data": {
+          "host": "Host"
+        },
+        "data_description": {
+          "host": "The IP address or host name of the controller, such as the one the Vantage InFusion integration uses."
         }
       }
     },
+    "error": {
+      "cannot_connect": "Failed to connect to the controller",
+      "invalid_auth": "The controller refused this username or password"
+    },
     "abort": {
-      "already_configured": "Every loaded Vantage controller already has diagnostics",
-      "no_vantage_entry": "Set up the Vantage InFusion integration first, and wait for it to load"
+      "already_configured": "This controller already has diagnostics",
+      "cannot_connect": "Failed to connect to the controller",
+      "no_vantage_entry": "Set up this controller in the Vantage InFusion integration first, and wait for it to load",
+      "reauth_successful": "Signed in to the controller",
+      "reconfigure_successful": "Changed the controller connection",
+      "unique_id_mismatch": "This is a different controller from the one this entry was set up for",
+      "unknown": "The discovered device gave no Vantage serial number"
     }
   },
   "entity": {
@@ -48,9 +96,6 @@
     }
   },
   "exceptions": {
-    "aiovantage_unusable": {
-      "message": "Install or update the Vantage InFusion integration, then restart Home Assistant"
-    },
     "connection_failed": {
       "message": "Failed to connect to the controller: {error}"
     },
@@ -66,6 +111,12 @@
     "get_trigger_history_failed": {
       "message": "Failed to read the trigger history: {errors}"
     },
+    "login_missing": {
+      "message": "Enter the controller's login, which this version no longer takes from the Vantage InFusion integration"
+    },
+    "login_refused": {
+      "message": "The controller refused the login"
+    },
     "module_status_failed": {
       "message": "Failed to read the module status: {error}"
     },
@@ -77,9 +128,6 @@
     },
     "vantage_entry_removed": {
       "message": "The Vantage InFusion entry this was attached to was removed, so delete this entry and add it again"
-    },
-    "vantage_not_loaded": {
-      "message": "The Vantage InFusion integration is not loaded"
     }
   },
   "services": {

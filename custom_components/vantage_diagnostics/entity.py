@@ -7,7 +7,7 @@ from aiovantage.events import ObjectAdded
 from aiovantage.objects import SystemObject
 
 from homeassistant.const import EntityCategory
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity import Entity
@@ -35,27 +35,38 @@ def async_add_module_entities(
     async_add_entities: AddEntitiesCallback,
     build: Callable[[SystemObject, dr.DeviceEntry], Sequence[Entity]],
 ) -> None:
-    """Add the entities built for each module, including modules the stock integration learns of later."""
+    """Add the entities built for each module, once the module and its stock device are both known."""
     modules = entry.runtime_data.client.modules
+    added: set[int] = set()
 
-    def add_entities(objects: list[SystemObject]) -> None:
+    @callback
+    def add_entities(_event: object = None) -> None:
         entities: list[Entity] = []
-        for obj in objects:
+        for obj in modules:
+            if obj.vid in added:
+                continue
             # The device belongs to the stock entry, so look it up rather than create it
-            device = stock_device(hass, entry, obj.vid)
-            if device is None:
+            if (device := stock_device(hass, entry, obj.vid)) is None:
                 LOGGER.debug("No stock device for module %d, skipping it", obj.vid)
                 continue
+            added.add(obj.vid)
             entities.extend(build(obj, device))
-        async_add_entities(entities)
+        if entities:
+            async_add_entities(entities)
 
-    add_entities(list(modules))
+    @callback
+    def device_created(data: dr.EventDeviceRegistryUpdatedData) -> bool:
+        return data["action"] == "create"
 
-    # Such as after a reprogram
-    def on_object_added(event: ObjectAdded[SystemObject]) -> None:
-        add_entities([event.obj])
+    add_entities()
 
-    entry.async_on_unload(modules.subscribe(ObjectAdded, on_object_added))
+    # Each integration reads the project by itself, so after a reprogram either can learn of a module first
+    entry.async_on_unload(modules.subscribe(ObjectAdded, add_entities))
+    entry.async_on_unload(
+        hass.bus.async_listen(
+            dr.EVENT_DEVICE_REGISTRY_UPDATED, add_entities, event_filter=device_created
+        )
+    )
 
 
 def connected_controller(
@@ -97,12 +108,6 @@ class VantageDiagnosticsEntity(Entity):
         # Home Assistant links the entity to this device, which another integration owns
         self.device_entry = device
 
-    @property
-    @override
-    def available(self) -> bool:  # pyright: ignore[reportIncompatibleVariableOverride] - Home Assistant's Entity.available is a cached_property
-        # The stock integration must still hold the client this integration reads through
-        return self._entry.runtime_data.stock_loaded(self.hass)
-
     @override
     async def async_added_to_hass(self) -> None:
         await super().async_added_to_hass()
@@ -137,14 +142,10 @@ class VantageModuleEntity(
 
     @property
     @override
-    def available(self) -> bool:
-        # The coordinator's last read must have succeeded and our event stream must be up.
-        # The stock integration must also still hold the client the reads go through.
-        runtime_data = self._entry.runtime_data
+    def available(self) -> bool:  # pyright: ignore[reportIncompatibleVariableOverride] - Home Assistant's Entity.available is a cached_property
+        # The last bus read must have succeeded, and the event stream must be up
         return (
-            self.coordinator.last_update_success
-            and runtime_data.connected
-            and runtime_data.stock_loaded(self.hass)
+            self.coordinator.last_update_success and self._entry.runtime_data.connected
         )
 
     @property

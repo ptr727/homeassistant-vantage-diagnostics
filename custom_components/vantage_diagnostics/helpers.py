@@ -2,17 +2,14 @@
 
 import asyncio
 from enum import IntEnum
-from typing import TYPE_CHECKING, Protocol
+from typing import Protocol
+
+from aiovantage.objects import SystemObject
 
 from homeassistant.util.json import JsonValueType
 
+from .aiovantage_diag import ModuleInfo
 from .const import DOMAIN
-
-# These import aiovantage, and this module has to load without it
-if TYPE_CHECKING:
-    from aiovantage.objects import SystemObject
-
-    from .aiovantage_diag import ModuleInfo
 
 STORAGE_VERSION = 1
 

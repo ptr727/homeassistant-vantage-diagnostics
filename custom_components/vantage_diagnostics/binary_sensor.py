@@ -73,10 +73,10 @@ class VantageModuleConnectivityEntity(VantageModuleEntity, BinarySensorEntity): 
         return {"address": info.address, "errors": info.errors}
 
 
-class VantageEventStreamEntity(VantageDiagnosticsEntity, BinarySensorEntity):  # pyright: ignore[reportIncompatibleVariableOverride] - Home Assistant's Entity.available is a cached_property
+class VantageEventStreamEntity(VantageDiagnosticsEntity, BinarySensorEntity):
     """Binary sensor reporting whether this integration's own event stream is connected.
 
-    The stream is a Host Command session apart from the stock integration's.
+    The stream is a Host Command session apart from the one the client follows object states on.
     It carries the trigger and system log events, and the module entities go unavailable while it is down.
     """
 

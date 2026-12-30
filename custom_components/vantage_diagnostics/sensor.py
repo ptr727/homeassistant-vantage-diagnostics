@@ -119,7 +119,7 @@ class VantageModuleSensorEntity(VantageModuleEntity, SensorEntity):  # pyright: 
         return self._value_fn(info)
 
 
-class VantageModuleLastFaultEntity(VantageDiagnosticsEntity, SensorEntity):  # pyright: ignore[reportIncompatibleVariableOverride] - Home Assistant's Entity.available is a cached_property
+class VantageModuleLastFaultEntity(VantageDiagnosticsEntity, SensorEntity):
     """Sensor reporting when a module last faulted, with a short summary of the fault.
 
     The full report is in the fault event and the get_fault_report service, since it is too big for attributes.
@@ -173,7 +173,7 @@ class VantageModuleLastFaultEntity(VantageDiagnosticsEntity, SensorEntity):  # p
         )
 
 
-class VantageControllerHostEntity(VantageDiagnosticsEntity, SensorEntity):  # pyright: ignore[reportIncompatibleVariableOverride] - Home Assistant's Entity.available is a cached_property
+class VantageControllerHostEntity(VantageDiagnosticsEntity, SensorEntity):
     """Sensor reporting the host of the controller as configured, a name or an address."""
 
     def __init__(
@@ -184,7 +184,7 @@ class VantageControllerHostEntity(VantageDiagnosticsEntity, SensorEntity):  # py
         self._attr_native_value = entry.runtime_data.client.host
 
 
-class VantageControllerIpAddressEntity(VantageDiagnosticsEntity, SensorEntity):  # pyright: ignore[reportIncompatibleVariableOverride] - Home Assistant's Entity.available is a cached_property
+class VantageControllerIpAddressEntity(VantageDiagnosticsEntity, SensorEntity):
     """Sensor reporting the address this integration's event stream connects to.
 
     It replaces the IP address sensor the stock integration removed.

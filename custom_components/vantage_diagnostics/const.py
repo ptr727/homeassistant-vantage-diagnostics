@@ -10,10 +10,10 @@ DOMAIN = "vantage_diagnostics"
 
 PLATFORMS: list[Platform] = [Platform.BINARY_SENSOR, Platform.SENSOR]
 
-# The stock integration this one reuses the connection of
+# The stock integration, whose devices the entities sit on
 VANTAGE_DOMAIN = "vantage"
 
-# Stored in the config entry, the entry ID of the stock entry this one follows
+# Stored in the config entry, the entry ID of the stock entry for the same controller
 CONF_VANTAGE_ENTRY_ID = "vantage_entry_id"
 
 # Services

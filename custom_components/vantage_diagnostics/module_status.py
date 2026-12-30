@@ -8,11 +8,12 @@ import time
 from typing import Any, override
 
 from aiovantage import Vantage
-from aiovantage.errors import ClientError
+from aiovantage.errors import ClientError, LoginFailedError, LoginRequiredError
 from aiovantage.objects import SystemObject
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
+from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers.debounce import Debouncer
 from homeassistant.helpers.event import async_call_later
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
@@ -88,7 +89,7 @@ async def read_module_status(
     for vid, master in enclosures.items():
         number = (await names.info(vid)).position
 
-        # The stock integration, which owns the client, may have unloaded mid-read.
+        # The entry may have unloaded mid-read.
         # Checked after the lookup, which an unload can land in, and right before the read.
         if not rpc.usable:
             status.failed[vid] = UNLOADED
@@ -110,6 +111,9 @@ async def read_module_status(
                     master=address,
                 )
             )
+        except LoginFailedError, LoginRequiredError:
+            # No other enclosure can be read either, and only a new login helps
+            raise
         except Exception as err:  # noqa: BLE001
             # Not a ClientError, since aiovantage can also raise decode or XML errors
             LOGGER.debug("Failed to read modules in enclosure %d: %s", vid, err)
@@ -310,6 +314,10 @@ class ModuleStatusCoordinator(DataUpdateCoordinator[ModuleStatus]):
         started = time.monotonic()
         try:
             status = await read_module_status(self._vantage, self._names, self._rpc)
+        except (LoginFailedError, LoginRequiredError) as err:
+            raise ConfigEntryAuthFailed(
+                translation_domain=DOMAIN, translation_key="login_refused"
+            ) from err
         except ClientError as err:
             raise UpdateFailed(
                 translation_domain=DOMAIN,

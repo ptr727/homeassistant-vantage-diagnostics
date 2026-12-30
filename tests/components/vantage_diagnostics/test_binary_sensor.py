@@ -6,7 +6,7 @@ from types import SimpleNamespace
 from typing import Any
 from unittest.mock import AsyncMock, patch
 
-from aiovantage.errors import ClientConnectionError
+from aiovantage.errors import ClientConnectionError, LoginFailedError
 from aiovantage.events import Disconnected, ObjectAdded, Reconnected
 from freezegun.api import FrozenDateTimeFactory
 import pytest
@@ -21,6 +21,7 @@ from custom_components.vantage_diagnostics.module_status import (
     ModuleStatus,
     read_module_status,
 )
+from homeassistant.config_entries import SOURCE_REAUTH
 from homeassistant.const import (
     STATE_OFF,
     STATE_ON,
@@ -30,7 +31,6 @@ from homeassistant.const import (
 )
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr, entity_registry as er
-from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.util import dt as dt_util
 
 from .conftest import (
@@ -309,6 +309,20 @@ async def test_poll_failure(
 
 
 @pytest.mark.usefixtures("entity_registry_enabled_by_default")
+async def test_login_refused_while_running(
+    hass: HomeAssistant, init_integration: MockConfigEntry, modules_read: AsyncMock
+) -> None:
+    """Test that a login the controller no longer accepts asks for it again."""
+    modules_read.side_effect = LoginFailedError("Invalid username or password")
+
+    await runtime_of(init_integration).module_status.async_refresh()
+    await hass.async_block_till_done()
+
+    assert state_of(hass) == STATE_UNAVAILABLE
+    assert any(init_integration.async_get_active_flows(hass, {SOURCE_REAUTH}))
+
+
+@pytest.mark.usefixtures("entity_registry_enabled_by_default")
 async def test_unavailable_while_stream_down(
     hass: HomeAssistant,
     init_integration: MockConfigEntry,
@@ -322,20 +336,6 @@ async def test_unavailable_while_stream_down(
     fake_stream.instances[0].emit(Reconnected())
     await hass.async_block_till_done()
     assert state_of(hass) == STATE_ON
-
-
-@pytest.mark.usefixtures("entity_registry_enabled_by_default")
-async def test_unavailable_while_stock_entry_not_loaded(
-    hass: HomeAssistant,
-    init_integration: MockConfigEntry,
-    vantage_entry: MockConfigEntry,
-) -> None:
-    """Test that the sensor is unavailable once the stock entry holds another client."""
-    # No state change, which would reload the entry, so only the check is exercised
-    vantage_entry.runtime_data = SimpleNamespace(client=FakeClient())
-    runtime_of(init_integration).module_status.async_update_listeners()
-
-    assert state_of(hass) == STATE_UNAVAILABLE
 
 
 async def test_entity_joins_the_stock_device(
@@ -368,7 +368,9 @@ async def test_module_without_stock_device_gets_no_entity(
     client: FakeClient,
 ) -> None:
     """Test that a module the stock integration has not registered is skipped."""
-    client.modules.fire(ObjectAdded(obj=make_module(104, "Module 4")))
+    module = make_module(104, "Module 4")
+    client.modules.objects.append(module)
+    client.modules.fire(ObjectAdded(obj=module))
     await hass.async_block_till_done()
 
     assert unique_id_to_entity_id(hass, 104) is None
@@ -377,23 +379,37 @@ async def test_module_without_stock_device_gets_no_entity(
     ]
 
 
+@pytest.mark.parametrize("device_first", [True, False])
 async def test_module_added_later(
     hass: HomeAssistant,
     init_integration: MockConfigEntry,
     client: FakeClient,
     vantage_entry: MockConfigEntry,
+    caplog: pytest.LogCaptureFixture,
+    device_first: bool,
 ) -> None:
-    """Test that a module the stock integration learns of gets a sensor."""
-    module = make_module(103, "Module 2")
-    dr.async_get(hass).async_get_or_create(  # pyright: ignore[reportUnknownMemberType] - Home Assistant's async_get_or_create has a partly unknown Undefined default
-        config_entry_id=vantage_entry.entry_id,
-        identifiers={("vantage", "103")},
-        name="Module 2",
-    )
-    client.modules.fire(ObjectAdded(obj=module))
-    await hass.async_block_till_done()
+    """Test that a new module gets one sensor, whichever integration learns of it first."""
+
+    def add_device() -> None:
+        dr.async_get(hass).async_get_or_create(  # pyright: ignore[reportUnknownMemberType] - Home Assistant's async_get_or_create has a partly unknown Undefined default
+            config_entry_id=vantage_entry.entry_id,
+            identifiers={("vantage", "103")},
+            name="Module 2",
+        )
+
+    def add_module() -> None:
+        module = make_module(103, "Module 2")
+        client.modules.objects.append(module)
+        client.modules.fire(ObjectAdded(obj=module))
+
+    steps = [add_device, add_module] if device_first else [add_module, add_device]
+    for step in steps:
+        assert unique_id_to_entity_id(hass, 103) is None
+        step()
+        await hass.async_block_till_done()
 
     assert unique_id_to_entity_id(hass, 103)
+    assert "does not generate unique IDs" not in caplog.text
 
 
 @pytest.mark.usefixtures("entity_registry_disabled_by_default", "init_integration")
@@ -576,19 +592,3 @@ async def test_event_stream_sensor_follows_the_stream(
     fake_stream.instances[0].emit(Reconnected())
     await hass.async_block_till_done()
     assert stream_state() == STATE_ON
-
-
-async def test_event_stream_sensor_unavailable_while_stock_entry_not_loaded(
-    hass: HomeAssistant,
-    init_integration: MockConfigEntry,
-    vantage_entry: MockConfigEntry,
-) -> None:
-    """Test that the event stream sensor is unavailable once the stock entry holds another client."""
-    # No state change, which would reload the entry, so only the check is exercised
-    vantage_entry.runtime_data = SimpleNamespace(client=FakeClient())
-    async_dispatcher_send(hass, runtime_of(init_integration).signal_connection_changed)
-    await hass.async_block_till_done()
-
-    state = hass.states.get(event_stream_id(hass))
-    assert state
-    assert state.state == STATE_UNAVAILABLE

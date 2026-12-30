@@ -97,15 +97,16 @@ Stub. No repository-specific tool notes have been written yet.
 ## Configuration Layout
 
 The integration lives in `custom_components/vantage_diagnostics/`.
-It follows one loaded stock `vantage` entry and reuses its client for requests.
-It owns a second event stream for the trigger and system log lines, which the stock client must not subscribe to.
+It connects to the controller with a login of its own, and never reads the stock entry's data or client.
+It needs the stock `vantage` entry for the same controller, whose devices its entities join.
+Besides its client it owns a second event stream for the trigger and system log lines, which a client following object states can't parse.
 
-- `__init__.py`: the entry points Home Assistant calls.
-  It must load without aiovantage, which only the stock integration installs, so it imports `setup.py` when an entry is set up.
-- `setup.py`: setup, the stock-entry watcher that reloads this entry, and the unload order.
-- `config_flow.py`: picks the loaded stock entry to follow.
-- `rpc.py`: runs every request on the stock config connection in a shielded task, so a cancel never leaves a reply unread.
-- `names.py`: resolves object names, from the stock client or by request.
+- `__init__.py`: the entry points Home Assistant calls, and the migration of a version 1 entry, which has no login.
+- `setup.py`: the connections, the project read, its repeat after a reprogram, and the unload order.
+- `config_flow.py`: discovery, sign-in, reauthentication and reconfiguration.
+  It finds the stock entry by the controller's serial number, which the stock integration puts on its device.
+- `rpc.py`: runs every request on the config connection in a shielded task, so a cancel never leaves a reply unread.
+- `names.py`: resolves object names, from the loaded project or by request.
 - `triggers.py`, `system_log.py`, `ordered.py`: fire the `vantage_diagnostics_trigger` and `vantage_diagnostics_system_log` events in arrival order.
 - `module_status.py`: reads the enclosure buses for the module entities and the status service.
   It tells the fault tracker when a module joins or leaves its bus.
@@ -117,10 +118,9 @@ It owns a second event stream for the trigger and system log lines, which the st
 - `sensor.py`: the module hardware, firmware, bus error and last fault sensors and the controller host and IP address sensors.
 - `diagnostic_services.py`, `module_status_service.py`, `fault_report_service.py`: the response-only services.
 - `diagnostics.py`: the diagnostics download, which hides the host and every project name and keeps the VIDs.
-  It must load without aiovantage too.
 - `logbook.py`: describes the trigger and system log events.
   `triggers.py` adds the `entity_id` of the stock entity whose unique ID is the source VID, so that entity's logbook shows the trigger too.
 - `aiovantage_diag/`: the controller's diagnostic protocol, which aiovantage does not cover, built on its config client and event stream.
   It was first proposed to aiovantage as pull requests, and is maintained here instead.
 
-Tests live in `tests/components/vantage_diagnostics/` and run against fakes of the stock client and the event stream.
+Tests live in `tests/components/vantage_diagnostics/` and run against fakes of the client and the event stream.

@@ -15,6 +15,9 @@
   "connectivity": [
     "network"
   ],
+  "dependencies": [
+    "zeroconf"
+  ],
   "documentation": "https://github.com/ptr727/homeassistant-vantage-diagnostics",
   "integration_type": "service",
   "iot_class": "local_push",
@@ -23,6 +26,18 @@
     "aiovantage",
     "custom_components.vantage_diagnostics"
   ],
-  "requirements": [],
-  "version": "0.0.0"
+  "requirements": [
+    "aiovantage>=0.23.5"
+  ],
+  "version": "0.0.0",
+  "zeroconf": [
+    {
+      "type": "_secure_aci._tcp.local.",
+      "name": "*infusion*"
+    },
+    {
+      "type": "_aci._tcp.local.",
+      "name": "*infusion*"
+    }
+  ]
 }
