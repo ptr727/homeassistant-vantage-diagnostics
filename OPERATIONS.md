@@ -47,6 +47,7 @@ Since every entity starts enabled, a new entry polls from setup.
 The IP address sensor reads the event stream socket's peer at each connect, and keeps the last address while the stream is down.
 Every module entity but the last fault sensor goes unavailable while the event stream is down, or when no enclosure at all can be read.
 A module in an enclosure that can't be read keeps its last values, and its connectivity sensor turns unknown.
+The last values are held in memory, so after a restart or reload they are unknown until the module is next read.
 The event stream sensor turns off when the stream drops after setup.
 If the stream can't connect at setup, the entry retries and every entity stays unavailable.
 So an alert on the stream watches for both off and unavailable.

@@ -255,6 +255,7 @@ So a module re-announcing itself after a program write does not flicker off.
 While a module is off the bus, its **Connectivity** sensor is off.
 While its enclosure can't be read, that sensor is unknown.
 The hardware model, hardware revision, firmware version and bus error sensors keep their last values in both cases.
+A restart or reload clears those values, so they are unknown until the module is next read.
 All of these go unavailable while the event stream is down, or when no enclosure at all can be read.
 The **Last fault** sensor reads the stored report instead, so it stays available then.
 
