@@ -57,7 +57,8 @@ The last fault sensor reads the stored fault report and never polls.
 ### Checking a Module After a Swap
 
 1. Check that the module's **Hardware model**, **Hardware revision** and **Firmware version** sensors are enabled and hold values while the module still answers on the bus.
-   A module already off the bus reports nothing, so its sensors stay unknown and `vantage_diagnostics.get_module_status` returns null for those fields.
+   A module already off the bus reports nothing, so `vantage_diagnostics.get_module_status` returns null for those fields.
+   Its sensors still hold the last values, unless Home Assistant restarted or the entry reloaded after the module dropped off.
    Their values rarely change, so the recorder holds a value only from the last change or restart, and purges it after its keep days.
    So also note what `vantage_diagnostics.get_module_status` returns for the module, as the baseline that outlasts the recorder.
 1. After the swap, compare the sensors' new values with the noted values, or with their history where the recorder still holds it.
