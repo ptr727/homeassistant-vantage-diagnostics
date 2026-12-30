@@ -11,7 +11,7 @@ scripts/setup     # provision the uv .venv: HA plus the test dependencies
 scripts/develop   # boot Home Assistant against ./config with this integration loaded
 scripts/fix       # apply ruff auto-fixes (format and check --fix)
 scripts/lint      # verify only: ruff format --check, ruff check, mypy --strict, and pyright, as CI does
-pytest            # run the test suite in the .venv, after scripts/setup
+.venv/bin/pytest  # run the test suite, after scripts/setup
 ```
 
 `scripts/lint` is the CI gate.
@@ -57,7 +57,8 @@ Set up the following on the **host** before opening the devcontainer:
 - **On WSL**, Docker Desktop's [WSL integration][docker-wsl] enabled.
 - **The bind-mounted host paths.** A missing path fails the container build. The paths are `~/.ssh/id_ed25519.pub`, `~/.config/git/allowed_signers`, and `~/.config/gh`.
 
-If you do not sign commits or do not want the mounts, remove the `mounts` block from `.devcontainer.json` locally.
+If you do not sign commits or do not want the host mounts, remove those three entries from `mounts` in `.devcontainer.json` locally.
+Keep the `.venv` volume, which the container's setup needs.
 You can also work on a plain Linux or WSL2 host instead.
 
 [docker-wsl]: https://docs.docker.com/desktop/wsl/
