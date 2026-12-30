@@ -158,7 +158,8 @@ That holds while a module sensor that reads the bus is enabled, such as **Connec
 [What Notifies](#what-notifies) covers the cases that send more.
 One is a breaker reset more than 2 minutes after a fault that left the module on its bus.
 
-The fault notification lists every load on the module that was on, since the breaker feeds every line feed.
+The controller names only one line feed, even when the breaker feeds them all.
+So the fault notification lists every load on the module that was on.
 It marks the loads on the line feed the fault named, Line A here.
 Only an SDM-12 gets that mark, since it is the one model whose channels the integration maps to line feeds.
 A breaker that feeds only some of the module's line feeds can leave the module on its bus.
