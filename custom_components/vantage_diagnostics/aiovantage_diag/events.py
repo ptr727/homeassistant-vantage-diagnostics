@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from aiovantage.command_client import EventStream
 from aiovantage.events import EnhancedLogReceived
 
-from .log_types import SysLogType, TriggerType
+from .log_types import TriggerType
 
 
 @dataclass
@@ -96,14 +96,6 @@ class SystemLogReceived:
             return None
 
         return cls(int(log_type), source, message.strip())
-
-    @property
-    def log_type(self) -> SysLogType | None:
-        """The type of the log, if known."""
-        try:
-            return SysLogType(self.type)
-        except ValueError:
-            return None
 
 
 def _is_int(token: str) -> bool:

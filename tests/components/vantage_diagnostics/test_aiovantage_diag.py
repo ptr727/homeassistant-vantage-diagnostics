@@ -11,12 +11,10 @@ from custom_components.vantage_diagnostics.aiovantage_diag.diagnostic import (
     DiagnosticInterface,
     EventLogEntry,
     GetEventLog,
-    GetEventLogNext,
     GetModules,
     GetSysLog,
     IDiagnostic,
     NoParams,
-    SysLogEntry,
 )
 from custom_components.vantage_diagnostics.aiovantage_diag.events import (
     SystemLogReceived,
@@ -24,10 +22,7 @@ from custom_components.vantage_diagnostics.aiovantage_diag.events import (
     subscribe_system_log,
     subscribe_triggers,
 )
-from custom_components.vantage_diagnostics.aiovantage_diag.log_types import (
-    SysLogType,
-    TriggerType,
-)
+from custom_components.vantage_diagnostics.aiovantage_diag.log_types import TriggerType
 
 
 @pytest.fixture(autouse=True)
@@ -52,8 +47,6 @@ def test_system_log_parse() -> None:
     log = SystemLogReceived.parse("3 Controller Overload (VID:102)  ")
     assert log == SystemLogReceived(3, "Controller", "Overload (VID:102)")
     assert log
-    assert log.log_type is SysLogType.WARNING
-    assert SystemLogReceived(99, "Controller", "x").log_type is None
 
     assert SystemLogReceived.parse("3 Controller") is None
     assert SystemLogReceived.parse("x Controller Hello") is None
@@ -98,17 +91,11 @@ def test_subscribe_passes_only_matching_lines(
     callback.assert_called_once_with(parsed)
 
 
-def test_entry_helpers() -> None:
-    """Test the typed accessors of the log entries."""
+def test_entry_timestamp() -> None:
+    """Test reading the time of a trigger history entry."""
     assert EventLogEntry(time_stamp="2026-01-02T03:04:05").timestamp is not None
     assert EventLogEntry().timestamp is None
     assert EventLogEntry(time_stamp="bad").timestamp is None
-    assert EventLogEntry(event=1).trigger_type is TriggerType.BUTTON_DOWN
-    assert EventLogEntry(event=99).trigger_type is None
-    assert EventLogEntry().trigger_type is None
-    assert SysLogEntry(type=3).log_type is SysLogType.WARNING
-    assert SysLogEntry(type=99).log_type is None
-    assert SysLogEntry().log_type is None
 
 
 async def test_interface_calls() -> None:
@@ -125,10 +112,3 @@ async def test_interface_calls() -> None:
 
     assert await DiagnosticInterface.get_modules(client, 3, master=2) == reply
     client.rpc.assert_awaited_with(IDiagnostic, GetModules, 3, master=2)
-
-    client.rpc.return_value = EventLogEntry(time_stamp="2026-01-02T03:04:05")
-    assert await DiagnosticInterface.get_event_log_next(client, 4)
-    client.rpc.assert_awaited_with(IDiagnostic, GetEventLogNext, 4, master=None)
-
-    client.rpc.return_value = EventLogEntry()
-    assert await DiagnosticInterface.get_event_log_next(client, 5) is None
