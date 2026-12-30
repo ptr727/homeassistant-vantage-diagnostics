@@ -305,7 +305,7 @@ An overlap with `WORKFLOW.md` resolves **by subject**, never by blanket preceden
 
 ## Devcontainer
 
-Contributors commit to this repo with signed commits. The SSH-signing setup lives in [docs/ssh-signing.md](./docs/ssh-signing.md), host prerequisites in [docs/host-setup.md](./docs/host-setup.md), and devcontainer SSH-agent forwarding in [docs/devcontainer.md](./docs/devcontainer.md). This repo ships no application toolchain. The per-language devcontainer definitions it once used are kept as reference under [`catalog/snippets/devcontainer/`](./catalog/snippets/devcontainer/).
+Contributors commit to this repo with signed commits, and branch protection rejects an unsigned commit on `develop` and `main` alike. [`.devcontainer.json`](./.devcontainer.json) provisions the toolchain (Python, uv, Node, and shellcheck), runs [`scripts/setup`](./scripts/setup) on creation, and forwards port 8123 for the Home Assistant web UI. Commits are SSH-signed through the host's forwarded `ssh-agent`, so the private key never enters the container. `gh` uses the mounted host configuration, so it is signed in only when the host keeps its token in a file. On a host with a credential store, run `gh auth login` inside the container. The dev loop and host prerequisites are in [`DEVCONTAINER.md`](./DEVCONTAINER.md). A native Linux or WSL2 host works as well.
 
 ## Editor and Tasks
 
@@ -325,21 +325,20 @@ Every repo's GitHub repository details (the About panel) follow a fixed conventi
 ## Repository Layout
 
 - [`AGENTS.md`](./AGENTS.md): the agent entry point, carrying context and delegation rules plus the map to the sections below.
-- [`GOVERNANCE.md`](./GOVERNANCE.md), [`CODESTYLE.md`](./CODESTYLE.md), [`WORKFLOW.md`](./WORKFLOW.md), [`AUDIT.md`](./AUDIT.md): the governance and audit docs. This file is the cross-cutting-rules authority.
-- [`STANDUP.md`](./STANDUP.md), [`RESYNC.md`](./RESYNC.md): hub-only, the fleet-conformance procedure docs at the root. One takes a repository from nothing to operational, and one brings an already stood-up one back into line with the hub. `AGENTS.md` "Fleet Bootstrap" routes to them by name.
-- [`spec/`](./spec/): hub-only, the machine-readable ground truth, covering project-type requirements, the file/section baseline, secrets, the host tool contract and its floors, and the preferred README structure.
-- [`registry/repos.json`](./registry/repos.json): hub-only, the fleet registry, holding every project, its type(s), and its status.
-- [`repo-config/`](./repo-config/): hub-only branch rulesets, fleet settings, documentation, and the apply script every repo is configured by, kept out of `.github/` (which is Actions-owned).
-- [`catalog/`](./catalog/): hub-only, reusable reference snippets (workflows, configs, devcontainers) the audit compares implementations against.
-- [`.agents/`](./.agents/): hub-only, the source the fleet's Skills are authored in. `scripts/build_dist.py` builds it into the generated trees below, and none of those is hand-edited.
-- [`.github/skills/`](./.github/skills/): generated in the hub from `.agents/skills/` and carried verbatim to every repo. So a fix to a Skill belongs at that source rather than in any copy of this tree.
-- [`.claude-plugin/fleet-skills/`](./.claude-plugin/fleet-skills/): hub-only, the same Skills as a Claude plugin. The `marketplace.json` beside it names the plugin rather than the Skills, is hand-authored, and `build_dist.py` never writes it.
-- [`scripts/`](./scripts/): the fleet's lint and review tooling, with the deterministic checks also gating CI, for the documented rules no CI linter checks. Hosted here and reached rather than carried, per "Hub-Hosted Tooling".
-- [`lib/`](./lib/): runtime libraries the hub hosts and a repository carries byte-for-byte, per "Hub-Hosted Tooling", each under `lib/fleet/` in the repository whose declared types select it. `lib/sh/` is the shell secret and env readers, carried to a `host-secrets` repository.
-- [`tests/`](./tests/): hub-only, the unit tests for the hub's own tooling, which the shared validator runs under coverage as the hub's declared Python directory.
-- [`docs/`](./docs/): hub-only procedure and measurement docs (host setup, repository configuration, signing, agent token cost), none of them carried downstream.
-- [`host-setup/`](./host-setup/): hub-only, the installers that bring a machine up to the host contract `docs/host-setup.md` states. There is one tree each for Linux and Windows, with the cross-platform agent-safety install beside them.
-- [`reports/`](./reports/): hub-only, holding every repo's audit output rather than each repo holding its own.
-- [`.github/workflows/`](./.github/workflows/): the repository's own CI and release workflows, the workflow contract the hub dogfoods. The hub's own CI runs the fleet doc-lint set, the Python gates its declared python type calls for, and the self-tests its validate hook adds. Its own release is source-only, and a carrier's are whatever its declared types call for. The hub additionally holds the fleet's reusable task workflows, `validate-task.yml` and `build-release-task.yml` among them. A repo reaches them with `uses:` instead of carrying the job bodies. How far that rollout has reached is tracked in the hub's own `docs/reusable-workflows.md` rather than assumed.
+- [`GOVERNANCE.md`](./GOVERNANCE.md), [`CODESTYLE.md`](./CODESTYLE.md), [`WORKFLOW.md`](./WORKFLOW.md), [`AUDIT.md`](./AUDIT.md): the carried governance and audit docs. This file is the cross-cutting-rules authority.
+- [`OPERATIONS.md`](./OPERATIONS.md): this repo's own runbooks, verification procedures, and configuration layout. Anything this repo knows that the fleet does not lives here rather than in a carried file.
+- [`DEVCONTAINER.md`](./DEVCONTAINER.md): the devcontainer dev loop, debugging, and host prerequisites.
+- [`README.md`](./README.md), [`HISTORY.md`](./HISTORY.md): the user documentation and the release history.
+- [`custom_components/vantage_diagnostics/`](./custom_components/vantage_diagnostics/): the integration itself, loaded by Home Assistant from that path and never built into a wheel. Its `manifest.json` carries a placeholder `version` the release build stamps. [`OPERATIONS.md`](./OPERATIONS.md) "Configuration Layout" lists the modules.
+- [`blueprints/automation/vantage_diagnostics/`](./blueprints/automation/vantage_diagnostics/): the automation blueprints users import, each with its own guide.
+- [`tests/`](./tests/): the `pytest-homeassistant` suite under `tests/components/vantage_diagnostics/`.
+- [`scripts/`](./scripts/): this repo's own bash dev loop (`setup`, `fix`, `lint`, `develop`, `init-config`). Distinct from the hub's `scripts/`, which is hub-hosted and reached rather than carried, per "Hub-Hosted Tooling".
+- `config/`: the local Home Assistant configuration `scripts/init-config` seeds for `scripts/develop`. Gitignored and never committed.
+- [`.github/ha-test-versions.json`](./.github/ha-test-versions.json): the Home Assistant versions the tests run on.
+- [`.github/actions/`](./.github/actions/): the `ha-test-matrix` action, and the hooks the hub tasks run. Those hooks are `build-release-asset`, `install-test-deps`, and `validate`.
+- [`.github/workflows/`](./.github/workflows/): the PR gate, the HA-version bump bot, the merge bot, and the dispatch-only publisher. [`WORKFLOW.md`](./WORKFLOW.md) is the contract they implement.
+- [`.github/skills/`](./.github/skills/): the fleet's Skills, generated in the hub and carried verbatim. A fix to a Skill belongs at its hub source rather than in this copy.
+- [`hacs.json`](./hacs.json): the Marketplace metadata, including the minimum supported Home Assistant version.
+- [`host-tools.json`](./host-tools.json): this repository's own host-tool declaration, layered tighten-only over the fleet declaration by the hub's host gate.
 
-After editing a doc, run the linters before commit. See "Running the Linters Locally (Known-Working Invocations)", a hub-only section read in a hub checkout rather than carried into every fleet repo. The Comments, Character Set, and Line Endings rules above are the frequent regressions, so hold them exactly.
+After editing a doc, run the linters before commit. See [`OPERATIONS.md`](./OPERATIONS.md) "Local Verification", and "Running the Linters Locally (Known-Working Invocations)", a hub-only section read in a hub checkout rather than carried into every fleet repo. The Comments, Character Set, and Line Endings rules above are the frequent regressions, so hold them exactly.
