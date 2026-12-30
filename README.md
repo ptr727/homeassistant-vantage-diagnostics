@@ -401,12 +401,12 @@ See [`OPERATIONS.md`][operations] for the checks to run before pushing.
   - Only a collaborator, or one of the repository's own bots, opens a pull request, per [`CONTRIBUTING.md`][contributing].
 - **Branching workflow**:
   - Feature branch to `develop` via squash merge, and `develop` to `main` via merge commit.
-  - See [`WORKFLOW.md`][workflow] and [`OPERATIONS.md`][operations] for the release flow.
+  - See [`WORKFLOW.md`][workflow] for the release flow.
 - **Code style**:
   - See [`CODESTYLE.md`][codestyle] and [`.editorconfig`][editorconfig].
   - Apply auto-fixes with `scripts/fix`, and verify with `scripts/lint`.
 - **Repository setup**:
-  - See [`AUDIT.md`][audit] section 4 for repository configuration.
+  - See [`AUDIT.md`][audit] "General Settings and Rulesets" and "Secrets" for repository configuration.
 
 ## 3rd Party Tools
 

@@ -11,7 +11,7 @@ scripts/setup     # provision the uv .venv: HA plus the test dependencies
 scripts/develop   # boot Home Assistant against ./config with this integration loaded
 scripts/fix       # apply ruff auto-fixes (format and check --fix)
 scripts/lint      # verify only: ruff format --check, ruff check, mypy --strict, and pyright, as CI does
-pytest            # run the test suite in the .venv, after scripts/setup
+.venv/bin/pytest  # run the test suite, after scripts/setup
 ```
 
 `scripts/lint` is the CI gate.
