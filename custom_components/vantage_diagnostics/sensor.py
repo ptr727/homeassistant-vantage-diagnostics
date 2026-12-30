@@ -25,8 +25,7 @@ from .config_entry import VantageDiagnosticsConfigEntry
 from .entity import (
     VantageDiagnosticsEntity,
     VantageModuleEntity,
-    async_add_module_entities,
-    connected_controller,
+    async_add_stock_device_entities,
 )
 
 # The coordinator reads the bus, one request at a time
@@ -70,15 +69,8 @@ async def async_setup_entry(
     async_add_entities: AddEntitiesCallback,
 ) -> None:
     """Add the module sensors, and the host and address of the controller this integration connects to."""
-    if (controller := connected_controller(hass, entry)) is not None:
-        async_add_entities(
-            [
-                VantageControllerHostEntity(entry, *controller),
-                VantageControllerIpAddressEntity(entry, *controller),
-            ]
-        )
 
-    def build(obj: SystemObject, device: dr.DeviceEntry) -> list[Entity]:
+    def build_module(obj: SystemObject, device: dr.DeviceEntry) -> list[Entity]:
         return [
             *(
                 VantageModuleSensorEntity(entry, obj, device, description)
@@ -87,7 +79,15 @@ async def async_setup_entry(
             VantageModuleLastFaultEntity(entry, obj, device),
         ]
 
-    async_add_module_entities(hass, entry, async_add_entities, build)
+    def build_controller(obj: SystemObject, device: dr.DeviceEntry) -> list[Entity]:
+        return [
+            VantageControllerHostEntity(entry, obj.vid, device),
+            VantageControllerIpAddressEntity(entry, obj.vid, device),
+        ]
+
+    async_add_stock_device_entities(
+        hass, entry, async_add_entities, build_module, build_controller
+    )
 
 
 # The base classes define available differently, which pyright cannot reconcile

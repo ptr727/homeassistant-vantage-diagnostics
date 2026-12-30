@@ -329,13 +329,13 @@ async def test_no_controller_sensor_without_the_connected_master(
     assert sensor_id(hass, "hardware_model")
 
 
-async def test_no_controller_sensor_without_its_stock_device(
+async def test_controller_sensors_wait_for_the_stock_device(
     hass: HomeAssistant,
     config_entry: MockConfigEntry,
     fake_stream: type[FakeEventStream],
     vantage_entry: MockConfigEntry,
 ) -> None:
-    """Test that no host sensor is added when the stock integration has no device for the controller."""
+    """Test that the controller's sensors are added once the stock integration has a device for it."""
     registry = dr.async_get(hass)
     device = registry.async_get_device_by_identifier(
         ("vantage", str(MASTER_VID)),
@@ -348,3 +348,13 @@ async def test_no_controller_sensor_without_its_stock_device(
     await hass.async_block_till_done(wait_background_tasks=True)
 
     assert sensor_id(hass, "host", MASTER_VID) is None
+
+    # The stock integration may still be setting up, and creates the device later
+    registry.async_get_or_create(  # pyright: ignore[reportUnknownMemberType] - Home Assistant's async_get_or_create has a partly unknown Undefined default
+        config_entry_id=vantage_entry.entry_id,
+        identifiers={("vantage", str(MASTER_VID))},
+        name="Controller",
+    )
+    await hass.async_block_till_done()
+    assert sensor_id(hass, "host", MASTER_VID)
+    assert sensor_id(hass, "ip_address", MASTER_VID)

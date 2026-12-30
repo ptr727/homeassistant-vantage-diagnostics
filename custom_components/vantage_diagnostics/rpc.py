@@ -1,4 +1,4 @@
-"""Run requests on the shared config connection without ever cancelling one."""
+"""Run requests on the shared config connection, which a cancelled caller leaves running."""
 
 import asyncio
 from collections.abc import Awaitable, Callable
@@ -17,7 +17,8 @@ class SharedRpc:
 
     Every reader in this integration shares one config connection.
     A cancelled request leaves its reply unread, and the next request would read it.
-    So a request already sent runs to its end, and only the wait for it is cancelled.
+    So a request already sent runs on, and only the wait for it is cancelled.
+    The shutdown alone cancels one, just before the connection closes.
     """
 
     def __init__(self) -> None:

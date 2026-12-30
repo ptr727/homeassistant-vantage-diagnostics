@@ -105,7 +105,8 @@ Besides its client it owns a second event stream for the trigger and system log 
 - `setup.py`: the connections, the project read, its repeat after a reprogram, the reload when the stock entry is removed, and the unload order.
 - `config_flow.py`: discovery, sign-in, reauthentication and reconfiguration.
   It finds the stock entry by the controller's serial number, which the stock integration puts on its device.
-- `rpc.py`: runs every request on the config connection in a shielded task, so a cancel never leaves a reply unread.
+- `rpc.py`: runs each request made after setup in a shielded task, so a cancelled caller never leaves a reply unread.
+  An unload waits for the requests already sent, and cancels those still running at its timeout, just before the connection closes.
 - `names.py`: resolves object names, from the loaded project or by request.
 - `triggers.py`, `system_log.py`, `ordered.py`: fire the `vantage_diagnostics_trigger` and `vantage_diagnostics_system_log` events in arrival order.
 - `module_status.py`: reads the enclosure buses for the module entities and the status service.
@@ -114,6 +115,7 @@ Besides its client it owns a second event stream for the trigger and system log 
   It builds and stores the report, fires the fault and recovery events, and tags the range triggers a fault causes.
   The reports are kept in the `vantage_diagnostics.fault_reports.<entry ID>` store, which `__init__.py` deletes when the entry is deleted.
 - `entity.py`: the base entities, which attach to the stock module and controller devices.
+  It adds them once their device exists, and links them again when the stock integration creates a removed device anew.
 - `binary_sensor.py`: the module connectivity sensors and the event stream sensor.
 - `sensor.py`: the module hardware, firmware, bus error and last fault sensors and the controller host and IP address sensors.
 - `diagnostic_services.py`, `module_status_service.py`, `fault_report_service.py`: the response-only services.

@@ -55,7 +55,9 @@ def _stock_entry(hass: HomeAssistant, serial_number: str) -> ConfigEntry[Any] | 
     # The entry's unique ID is the serial number of the master it connects to.
     # The other masters of the system are known by their devices.
     registry = dr.async_get(hass)
-    for entry in hass.config_entries.async_entries(VANTAGE_DOMAIN):
+    for entry in hass.config_entries.async_entries(
+        VANTAGE_DOMAIN, include_ignore=False
+    ):
         if entry.unique_id == serial_number or any(
             device.serial_number == serial_number
             for device in dr.async_entries_for_config_entry(registry, entry.entry_id)
@@ -78,7 +80,9 @@ class VantageDiagnosticsConfigFlow(ConfigFlow, domain=DOMAIN):
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """Ask for the controller's host."""
-        if not self.hass.config_entries.async_entries(VANTAGE_DOMAIN):
+        if not self.hass.config_entries.async_entries(
+            VANTAGE_DOMAIN, include_ignore=False
+        ):
             return self.async_abort(reason="no_vantage_entry")
 
         return await self._async_step_host("user", user_input)

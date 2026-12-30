@@ -9,8 +9,13 @@ from aiovantage.discovery import VantageControllerDetails
 from aiovantage.errors import ClientConnectionError
 import pytest
 
-from custom_components.vantage_diagnostics.const import CONF_VANTAGE_ENTRY_ID, DOMAIN
+from custom_components.vantage_diagnostics.const import (
+    CONF_VANTAGE_ENTRY_ID,
+    DOMAIN,
+    VANTAGE_DOMAIN,
+)
 from homeassistant.config_entries import (
+    SOURCE_IGNORE,
     SOURCE_USER,
     SOURCE_ZEROCONF,
     ConfigEntryState,
@@ -228,6 +233,18 @@ async def test_controller_without_a_login(
 async def test_no_vantage_integration(hass: HomeAssistant) -> None:
     """Test that the flow asks for the stock integration before anything else."""
     assert_abort(await start_user(hass), "no_vantage_entry")
+
+
+async def test_ignored_vantage_discovery(
+    hass: HomeAssistant, controller: Controller
+) -> None:
+    """Test that a stock discovery the user ignored doesn't count as the stock integration being set up."""
+    MockConfigEntry(
+        domain=VANTAGE_DOMAIN, source=SOURCE_IGNORE, unique_id=str(SERIAL)
+    ).add_to_hass(hass)
+
+    assert_abort(await start_user(hass), "no_vantage_entry")
+    assert_abort(await discover(hass), "no_vantage_entry")
 
 
 async def test_controller_not_in_vantage(

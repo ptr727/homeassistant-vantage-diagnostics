@@ -115,7 +115,7 @@ async def async_start_entry(
 
     # Home Assistant runs the unload callbacks last in, first out, and also does so if setup fails.
     # It starts each one without waiting for the one before, then waits for them all together.
-    # The shutdown is registered last, so it refuses new requests before anything else stops.
+    # The shutdown is registered after the stream and the coordinator, so it refuses new requests before those stop.
     entry.async_on_unload(stream.stop)
     module_status = ModuleStatusCoordinator(hass, entry, client, names, rpc)
     entry.async_on_unload(shutdown)

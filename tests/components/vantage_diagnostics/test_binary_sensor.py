@@ -379,6 +379,43 @@ async def test_module_without_stock_device_gets_no_entity(
     ]
 
 
+@pytest.mark.parametrize(
+    ("vid", "entity_id"),
+    [
+        (MODULE_VID, "binary_sensor.module_1_connectivity"),
+        (MASTER_VID, "binary_sensor.controller_event_stream"),
+    ],
+)
+async def test_stock_device_created_again(
+    hass: HomeAssistant,
+    init_integration: MockConfigEntry,
+    vantage_entry: MockConfigEntry,
+    vid: int,
+    entity_id: str,
+) -> None:
+    """Test that an entity joins its device again after the stock integration removed and recreated it."""
+    dev_reg = dr.async_get(hass)
+    ent_reg = er.async_get(hass)
+    identifiers = {("vantage", str(vid))}
+    device = dev_reg.async_get_device_by_identifier(
+        ("vantage", str(vid)), vantage_entry.entry_id
+    )
+    assert device
+    dev_reg.async_remove_device(device.id)
+    await hass.async_block_till_done()
+    entity = ent_reg.async_get(entity_id)
+    assert entity
+    assert entity.device_id is None
+
+    device = dev_reg.async_get_or_create(  # pyright: ignore[reportUnknownMemberType] - Home Assistant's async_get_or_create has a partly unknown Undefined default
+        config_entry_id=vantage_entry.entry_id, identifiers=identifiers
+    )
+    await hass.async_block_till_done()
+    entity = ent_reg.async_get(entity_id)
+    assert entity
+    assert entity.device_id == device.id
+
+
 @pytest.mark.parametrize("device_first", [True, False])
 async def test_module_added_later(
     hass: HomeAssistant,
