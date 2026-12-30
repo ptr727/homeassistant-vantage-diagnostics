@@ -5,16 +5,19 @@ Home Assistant integration adding controller diagnostics to the Vantage InFusion
 ## Release History
 
 - **Version 0.2**:
-  - **Breaking**: every event takes this integration's own prefix, so an automation, script or dashboard that listens for one needs the new name.
+  - **Breaking**: every event takes this integration's own prefix, so an automation, script or dashboard that listens for one needs the new name. The event data is unchanged.
     - `vantage_trigger` is `vantage_diagnostics_trigger`.
     - `vantage_system_log` is `vantage_diagnostics_system_log`.
     - `vantage_module_fault` is `vantage_diagnostics_module_fault`.
     - `vantage_module_recovered` is `vantage_diagnostics_module_recovered`.
-  - **Breaking**: re-import the **Vantage module fault** blueprint, since the earlier version listens for the old names.
-  - A diagnostics download for bug reports, without the controller's address or the names in your Vantage project.
-  - Home Assistant 2026.11 is the minimum version.
+  - **Breaking**: re-import the **Vantage module fault** blueprint, since the earlier version listens for the old names. The new one needs version 0.2 or later of this integration.
+  - **Breaking**: Home Assistant 2026.11 is the minimum version.
+  - A diagnostics download for bug reports, with the event stream state, module status and stored fault reports. It leaves out the controller's address and the names in your Vantage project, and works when setup failed.
   - Adding this integration before the Vantage InFusion one says to set that one up first, where it failed with an unknown error.
+  - An entry whose Vantage InFusion integration was uninstalled, or is too old, says to install or update it.
   - The logbook no longer describes trigger and system log events recorded under the old names.
+  - Marketplace categories, so its filters find this integration.
+  - The README covers requirements, example automations, known limitations, troubleshooting and removal.
 - **Version 0.1**:
   - Initial repository standup from the fleet baseline.
   - `vantage_trigger` events for each task a controller object starts, and `vantage_system_log` events for notable system log entries.
