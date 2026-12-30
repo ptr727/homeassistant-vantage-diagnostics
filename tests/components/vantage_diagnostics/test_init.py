@@ -118,15 +118,28 @@ async def test_connects_with_its_own_login(
 
 @pytest.mark.usefixtures("init_integration")
 async def test_follows_only_the_states_it_needs(client: FakeClient) -> None:
-    """Test that the project loads without states, apart from those a fault report and a reprogram need."""
-    client.initialize.assert_awaited_once_with(
-        fetch_state=False, enable_state_monitoring=False
-    )
-    for controller in (client.loads, client.omni_sensors):
-        controller.fetch_state.assert_awaited_once_with()
-        controller.enable_state_monitoring.assert_awaited_once_with()
-    client.masters.enable_state_monitoring.assert_awaited_once_with()
-    client.modules.enable_state_monitoring.assert_not_called()
+    """Test that only the states a fault report and a reprogram need are read or followed."""
+    client.masters.initialize.assert_awaited_once_with(fetch_state=False)
+    client.loads.initialize.assert_awaited_once_with()
+    client.omni_sensors.initialize.assert_awaited_once_with()
+    for controller in (client.modules, client.buttons, client.tasks):
+        controller.initialize.assert_awaited_once_with(
+            fetch_state=False, enable_state_monitoring=False
+        )
+
+
+async def test_failed_read_stops_the_others(
+    hass: HomeAssistant, config_entry: MockConfigEntry, client: FakeClient
+) -> None:
+    """Test that nothing is read once a read fails, which would connect again after the close."""
+    client.loads.initialize.side_effect = ClientConnectionError("Timeout")
+    config_entry.add_to_hass(hass)
+
+    assert not await hass.config_entries.async_setup(config_entry.entry_id)
+
+    client.masters.initialize.assert_awaited_once()
+    client.omni_sensors.initialize.assert_not_called()
+    client.modules.initialize.assert_not_called()
 
 
 @pytest.mark.parametrize("fails", ["project", "stream"])
@@ -137,6 +150,11 @@ async def test_follows_only_the_states_it_needs(client: FakeClient) -> None:
             ClientConnectionError("Refused"),
             ConfigEntryState.SETUP_RETRY,
             "Failed to connect to the controller: Refused",
+        ),
+        (
+            ValueError("Bad XML"),
+            ConfigEntryState.SETUP_RETRY,
+            "Failed to connect to the controller: Bad XML",
         ),
         (
             LoginFailedError("Bad login"),
@@ -162,7 +180,7 @@ async def test_connection_failure(
 ) -> None:
     """Test that a failed connection retries, a refused login asks for it again, and both close everything."""
     if fails == "project":
-        client.initialize.side_effect = error
+        client.masters.initialize.side_effect = error
     else:
         fake_stream.start_error = error
     config_entry.add_to_hass(hass)
@@ -269,6 +287,19 @@ async def test_stock_entry_reload_leaves_ours_loaded(
     client.close.assert_not_called()
 
 
+async def test_stock_entry_removed_while_loaded(
+    hass: HomeAssistant,
+    init_integration: MockConfigEntry,
+    vantage_entry: MockConfigEntry,
+) -> None:
+    """Test that removing the stock entry is reported at once, since the entities lose their devices."""
+    await hass.config_entries.async_remove(vantage_entry.entry_id)
+    await hass.async_block_till_done()
+
+    assert init_integration.state is ConfigEntryState.SETUP_ERROR
+    assert "was removed" in (init_integration.reason or "")
+
+
 async def test_connection_events_set_availability(
     hass: HomeAssistant,
     init_integration: MockConfigEntry,
@@ -318,12 +349,12 @@ async def test_project_read_again_after_reprogram(
     client.masters.fire(ObjectUpdated(obj=SimpleNamespace(), attrs_changed=["name"]))
     await hass.async_block_till_done(wait_background_tasks=True)
     assert 201 in names.cache
-    assert client.initialize.await_count == 1
+    assert client.masters.initialize.await_count == 1
 
     assert await reprogram(hass, client) == [30]
 
-    assert client.initialize.await_count == 2
-    assert client.loads.fetch_state.await_count == 2
+    assert client.masters.initialize.await_count == 2
+    assert client.loads.initialize.await_count == 2
     assert 201 not in names.cache
     assert init_integration.state is ConfigEntryState.LOADED
 
@@ -339,13 +370,13 @@ async def test_failed_read_after_reprogram_reloads(
     error: Exception,
 ) -> None:
     """Test that a project that can't be read after a reprogram reloads the entry, rather than staying out of date."""
-    client.initialize.side_effect = [error, None]
+    client.masters.initialize.side_effect = [error, None]
 
     await reprogram(hass, client)
 
     assert f"reloading: {error}" in caplog.text
     client.close.assert_called_once_with()
-    assert client.initialize.await_count == 3
+    assert client.masters.initialize.await_count == 3
     assert init_integration.state is ConfigEntryState.LOADED
 
 
@@ -361,7 +392,7 @@ async def test_unload_while_reading_after_reprogram(
     async def wait(**_: bool) -> None:
         await stuck.wait()
 
-    client.initialize.side_effect = wait
+    client.masters.initialize.side_effect = wait
     with (
         patch("custom_components.vantage_diagnostics.setup.REPROGRAM_DELAY", 0),
         patch("custom_components.vantage_diagnostics.rpc.SHUTDOWN_TIMEOUT", 0),
@@ -371,7 +402,7 @@ async def test_unload_while_reading_after_reprogram(
         )
         for _ in range(5):
             await asyncio.sleep(0)
-        assert client.initialize.await_count == 2
+        assert client.masters.initialize.await_count == 2
         assert await hass.config_entries.async_unload(init_integration.entry_id)
         await hass.async_block_till_done(wait_background_tasks=True)
 

@@ -102,7 +102,7 @@ It needs the stock `vantage` entry for the same controller, whose devices its en
 Besides its client it owns a second event stream for the trigger and system log lines, which a client following object states can't parse.
 
 - `__init__.py`: the entry points Home Assistant calls, and the migration of a version 1 entry, which has no login.
-- `setup.py`: the connections, the project read, its repeat after a reprogram, and the unload order.
+- `setup.py`: the connections, the project read, its repeat after a reprogram, the reload when the stock entry is removed, and the unload order.
 - `config_flow.py`: discovery, sign-in, reauthentication and reconfiguration.
   It finds the stock entry by the controller's serial number, which the stock integration puts on its device.
 - `rpc.py`: runs every request on the config connection in a shielded task, so a cancel never leaves a reply unread.

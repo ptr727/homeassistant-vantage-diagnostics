@@ -51,17 +51,17 @@ DEFAULT_USERNAME = "administrator"
 
 @callback
 def _stock_entry(hass: HomeAssistant, serial_number: str) -> ConfigEntry[Any] | None:
-    """Return the stock entry with a device for the controller, if there is one."""
+    """Return the stock entry of the controller, if there is one."""
+    # The entry's unique ID is the serial number of the master it connects to.
+    # The other masters of the system are known by their devices.
     registry = dr.async_get(hass)
-    return next(
-        (
-            entry
-            for entry in hass.config_entries.async_entries(VANTAGE_DOMAIN)
+    for entry in hass.config_entries.async_entries(VANTAGE_DOMAIN):
+        if entry.unique_id == serial_number or any(
+            device.serial_number == serial_number
             for device in dr.async_entries_for_config_entry(registry, entry.entry_id)
-            if device.serial_number == serial_number
-        ),
-        None,
-    )
+        ):
+            return entry
+    return None
 
 
 class VantageDiagnosticsConfigFlow(ConfigFlow, domain=DOMAIN):

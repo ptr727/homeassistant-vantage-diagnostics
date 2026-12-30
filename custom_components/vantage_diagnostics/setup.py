@@ -4,10 +4,15 @@ import asyncio
 
 from aiovantage import Vantage
 from aiovantage.command_client import EventStream
-from aiovantage.errors import ClientError, LoginFailedError, LoginRequiredError
+from aiovantage.errors import LoginFailedError, LoginRequiredError
 from aiovantage.events import Connected, Disconnected, ObjectUpdated, Reconnected
 from aiovantage.objects import Master
 
+from homeassistant.config_entries import (
+    SIGNAL_CONFIG_ENTRY_CHANGED,
+    ConfigEntry,
+    ConfigEntryChange,
+)
 from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_SSL, CONF_USERNAME
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import (
@@ -15,7 +20,10 @@ from homeassistant.exceptions import (
     ConfigEntryError,
     ConfigEntryNotReady,
 )
-from homeassistant.helpers.dispatcher import async_dispatcher_send
+from homeassistant.helpers.dispatcher import (
+    async_dispatcher_connect,
+    async_dispatcher_send,
+)
 from homeassistant.util.ssl import get_default_no_verify_context
 
 from .config_entry import VantageDiagnosticsConfigEntry, VantageDiagnosticsData
@@ -45,14 +53,29 @@ def async_register_services(hass: HomeAssistant) -> None:
 
 
 async def _load_project(client: Vantage) -> None:
-    """Read the project, and follow the states this integration needs."""
-    await client.initialize(fetch_state=False, enable_state_monitoring=False)
+    """Read the parts of the project this integration needs, and follow the states it uses."""
+    # One at a time, since a failure in client.initialize() leaves its other reads running, and those open the connection again once it is closed
 
-    # The masters announce a reprogram, and a fault report holds the levels of the loads and sensors
-    for controller in (client.masters, client.loads, client.omni_sensors):
-        await controller.enable_state_monitoring()
-    await client.loads.fetch_state()
-    await client.omni_sensors.fetch_state()
+    # The masters announce a reprogram
+    await client.masters.initialize(fetch_state=False)
+
+    # A fault report holds the levels of the loads and sensors
+    await client.loads.initialize()
+    await client.omni_sensors.initialize()
+
+    # The modules, and the usual sources of a trigger.
+    # Any other object is looked up when it is named.
+    for controller in (
+        client.modules,
+        client.stations,
+        client.buttons,
+        client.dry_contacts,
+        client.light_sensors,
+        client.temperatures,
+        client.anemo_sensors,
+        client.tasks,
+    ):
+        await controller.initialize(fetch_state=False, enable_state_monitoring=False)
 
 
 async def async_start_entry(
@@ -116,7 +139,8 @@ async def async_start_entry(
         raise ConfigEntryAuthFailed(
             translation_domain=DOMAIN, translation_key="login_refused"
         ) from err
-    except ClientError as err:
+    except Exception as err:
+        # Any error, since aiovantage can also raise decode or XML errors, which a later read may not hit
         raise ConfigEntryNotReady(
             translation_domain=DOMAIN,
             translation_key="connection_failed",
@@ -172,5 +196,15 @@ async def async_start_entry(
             )
 
     entry.async_on_unload(client.masters.subscribe(ObjectUpdated, on_master_updated))
+
+    # The entities lose their devices with the stock entry, so reload to report that at once
+    @callback
+    def on_entry_changed(change: ConfigEntryChange, changed: ConfigEntry) -> None:
+        if change is ConfigEntryChange.REMOVED and changed.entry_id == vantage_entry_id:
+            hass.config_entries.async_schedule_reload(entry.entry_id)
+
+    entry.async_on_unload(
+        async_dispatcher_connect(hass, SIGNAL_CONFIG_ENTRY_CHANGED, on_entry_changed)
+    )
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)

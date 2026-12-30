@@ -71,8 +71,7 @@ class FakeController:
     def __init__(self, objects: list[Any]) -> None:
         """Hold the objects."""
         self.objects = objects
-        self.fetch_state = AsyncMock()
-        self.enable_state_monitoring = AsyncMock()
+        self.initialize = AsyncMock()
         self.subscribers: list[tuple[type, Callable[[Any], None]]] = []
 
     def __iter__(self) -> Any:
@@ -116,7 +115,6 @@ class FakeClient:
         self.peers: list[int] = []
         self.master_number: int | None = 1
         self.config_client = MagicMock(name="config_client")
-        self.initialize = AsyncMock()
         self.close = MagicMock()
         self.modules = FakeController([make_module()])
         self.masters = FakeController(
@@ -128,6 +126,13 @@ class FakeClient:
         )
         self.loads = FakeController([])
         self.omni_sensors = FakeController([])
+        self.stations = FakeController([])
+        self.buttons = FakeController([])
+        self.dry_contacts = FakeController([])
+        self.light_sensors = FakeController([])
+        self.temperatures = FakeController([])
+        self.anemo_sensors = FakeController([])
+        self.tasks = FakeController([])
         self.objects = {
             MODULE_VID: self.modules.objects[0],
             BUTTON_VID: SimpleNamespace(

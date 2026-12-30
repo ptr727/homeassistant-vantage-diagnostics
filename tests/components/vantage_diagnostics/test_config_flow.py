@@ -19,6 +19,7 @@ from homeassistant.config_entries import (
 from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_SSL, CONF_USERNAME
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.selector import TextSelector  # pyright: ignore[reportUnknownVariableType] - Home Assistant's selector.SELECTORS registry returns a bare Selector
 from homeassistant.helpers.service_info.zeroconf import ZeroconfServiceInfo
 from homeassistant.loader import async_get_integration, async_get_zeroconf
@@ -246,6 +247,19 @@ async def test_stock_entry_need_not_be_loaded(
     vantage_entry = add_vantage_entry(hass, client, ConfigEntryState.SETUP_RETRY)
     result = await configure(hass, await start_user(hass), {CONF_HOST: HOST})
 
+    assert_created(await configure(hass, result, LOGIN), vantage_entry)
+
+
+async def test_stock_device_without_a_serial_number(
+    hass: HomeAssistant, client: FakeClient
+) -> None:
+    """Test that the stock entry's own ID finds a controller whose firmware gives its device no serial number."""
+    vantage_entry = add_vantage_entry(hass, client)
+    registry = dr.async_get(hass)
+    for device in dr.async_entries_for_config_entry(registry, vantage_entry.entry_id):
+        registry.async_update_device(device.id, serial_number=None)  # pyright: ignore[reportUnknownMemberType] - Home Assistant's async_update_device has partly unknown Undefined defaults
+
+    result = await configure(hass, await start_user(hass), {CONF_HOST: HOST})
     assert_created(await configure(hass, result, LOGIN), vantage_entry)
 
 
