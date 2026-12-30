@@ -162,7 +162,7 @@ async def test_fault_and_recovery(hass: HomeAssistant) -> None:
             "fault",
             (
                 f"Module 1 lost Line A at {at}. "
-                "Any other lines on the same breaker lost power too. "
+                "If its breaker tripped, any other lines on it lost power too. "
                 "Loads that were on: Kitchen Cans (100%, on Line A), "
                 "Hall Sconces (40%, on Line A), Porch (100%)."
             ),
@@ -192,7 +192,7 @@ def load(name: str, level: float | None, on_missing_line: bool) -> dict[str, Any
                     load("Hall Sconces", 40.0, False),
                 ]
             },
-            "lost Line A at {at}. Any other lines on the same breaker lost power too. "
+            "lost Line A at {at}. If its breaker tripped, any other lines on it lost power too. "
             "Loads that were on: Kitchen Cans (100%, on Line A), Hall Sconces (40%).",
             id="loads_on_several_lines",
         ),
@@ -203,7 +203,7 @@ def load(name: str, level: float | None, on_missing_line: bool) -> dict[str, Any
                     load("Hall Sconces", 0.0, False),
                 ]
             },
-            "lost Line A at {at}. Any other lines on the same breaker lost power too. "
+            "lost Line A at {at}. If its breaker tripped, any other lines on it lost power too. "
             "None of its loads were on.",
             id="everything_off",
         ),
@@ -224,13 +224,13 @@ def load(name: str, level: float | None, on_missing_line: bool) -> dict[str, Any
         ),
         pytest.param(
             {"loads": [load("Pantry", None, True)]},
-            "lost Line A at {at}. Any other lines on the same breaker lost power too. "
+            "lost Line A at {at}. If its breaker tripped, any other lines on it lost power too. "
             "Loads that were on: Pantry (unknown, on Line A).",
             id="unknown_level",
         ),
         pytest.param(
             {"loads": []},
-            "lost Line A at {at}. Any other lines on the same breaker lost power too.",
+            "lost Line A at {at}. If its breaker tripped, any other lines on it lost power too.",
             id="no_loads",
         ),
     ],

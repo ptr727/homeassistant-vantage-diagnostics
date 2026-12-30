@@ -214,7 +214,7 @@ variables:
     {% if kind == 'fault' %}
       {% set at = (report.time | as_datetime | as_local).strftime('%H:%M') %}
       {% if report.line_feed_name %}
-        {{ report.module_name }} lost {{ report.line_feed_name }} at {{ at }}. Any other lines on the same breaker lost power too.
+        {{ report.module_name }} lost {{ report.line_feed_name }} at {{ at }}. If its breaker tripped, any other lines on it lost power too.
       {%- elif report.signal == 'offline' %}
         {{ report.module_name }} dropped off its bus at {{ at }}.
       {%- else %}
