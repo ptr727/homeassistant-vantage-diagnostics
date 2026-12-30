@@ -252,8 +252,11 @@ The module entities read the enclosure buses every 60 seconds, and only while at
 A module online or offline log refreshes them at once.
 A module missing from one read stays online until a second read confirms it.
 So a module re-announcing itself after a program write does not flicker off.
-The module entities keep their last values while a module is off the bus or its enclosure can't be read.
-They go unavailable while the event stream is down, or when no enclosure at all can be read.
+While a module is off the bus, its **Connectivity** sensor is off.
+While its enclosure can't be read, that sensor is unknown.
+The hardware model, hardware revision, firmware version and bus error sensors keep their last values in both cases.
+A restart or reload clears those values, so they are unknown until the module is next read.
+All of these go unavailable while the event stream is down, or when no enclosure at all can be read.
 The **Last fault** sensor reads the stored report instead, so it stays available then.
 
 The event stream is a second Host Command session, apart from the stock integration's, and the trigger and system log events arrive on it.
