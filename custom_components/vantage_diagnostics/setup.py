@@ -4,6 +4,7 @@ import asyncio
 
 from aiovantage import Vantage
 from aiovantage.command_client import EventStream
+from aiovantage.discovery import get_controller_details
 from aiovantage.errors import LoginFailedError, LoginRequiredError
 from aiovantage.events import Connected, Disconnected, ObjectUpdated, Reconnected
 from aiovantage.objects import Master
@@ -42,6 +43,9 @@ from .triggers import async_setup_triggers
 # A controller announces the start of a reprogram but not its end.
 # Wait as long as the stock integration does before reading the project again.
 REPROGRAM_DELAY = 30
+
+# How often to look for the controller while the event stream is down
+STREAM_CHECK_INTERVAL = 300
 
 
 @callback
@@ -161,10 +165,32 @@ async def async_start_entry(
             "events will fire"
         )
 
+    # The stream reconnects by itself, but gives up without an event once the controller refuses its login.
+    # A controller that answers while the stream stays down needs a new setup, which asks for the login or says what is wrong.
+    async def watch_stream() -> None:
+        while True:
+            await asyncio.sleep(STREAM_CHECK_INTERVAL)
+            if await get_controller_details(
+                host, ssl_context_factory=get_default_no_verify_context
+            ):
+                LOGGER.info("The event stream has not reconnected, reloading")
+                hass.config_entries.async_schedule_reload(entry.entry_id)
+                return
+
+    watcher: asyncio.Task[None] | None = None
+
     # Mark the module entities unavailable while the event stream is down
     def on_connection_changed(event: object) -> None:
+        nonlocal watcher
         connected = not isinstance(event, Disconnected)
         entry.runtime_data.connected = connected
+        if watcher is not None:
+            watcher.cancel()
+            watcher = None
+        if not connected:
+            watcher = entry.async_create_background_task(
+                hass, watch_stream(), "vantage_watch_stream"
+            )
         # The stream reopens the same connection, perhaps to a new address after a DHCP or DNS change
         if connected:
             entry.runtime_data.ip_address = peer_address(connection)

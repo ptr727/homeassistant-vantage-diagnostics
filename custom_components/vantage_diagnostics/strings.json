@@ -56,8 +56,6 @@
       "already_configured": "This controller already has diagnostics",
       "cannot_connect": "Failed to connect to the controller",
       "no_vantage_entry": "Set up this controller in the Vantage InFusion integration first, and wait for it to load",
-      "reauth_successful": "Signed in to the controller",
-      "reconfigure_successful": "Changed the controller connection",
       "unique_id_mismatch": "This is a different controller from the one this entry was set up for",
       "unknown": "The discovered device gave no Vantage serial number"
     }

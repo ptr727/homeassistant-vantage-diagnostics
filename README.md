@@ -385,7 +385,7 @@ sequence:
 | It says this is a different controller | The host you entered belongs to another controller than the entry was set up for. Enter that controller's host |
 | The entry says the Vantage InFusion entry was removed | Delete this entry, then add it again to attach it to the new one |
 | Every entity is unavailable, the **Event stream** sensor included | The entry could not set up, and its line under **Settings -> Devices & services** says why. It retries by itself when the controller does not answer. The rows above cover the other reasons |
-| Only the module entities are unavailable | Check the **Event stream** sensor. While it is off the controller is unreachable, and it reconnects by itself. While it is on, no enclosure could be read, and the Home Assistant log names the error |
+| Only the module entities are unavailable | Check the **Event stream** sensor. While it is off the controller is unreachable, and it reconnects by itself. If the controller refuses the login when it comes back, Home Assistant asks for a new one within a few minutes. While it is on, no enclosure could be read, and the Home Assistant log names the error |
 | No trigger or system log events fire | The controller's firmware may lack the enhanced log. The diagnostics file shows this as `enhanced_log: false` |
 | A name reads `VID` and a number | The object has no name, or the controller did not answer when it was asked. A name that could not be read is asked for again the next time it is needed |
 | An automation stopped firing after an update to 0.2 | The events have new names, listed in the [Release History][history]. Re-import the blueprint if you use it |

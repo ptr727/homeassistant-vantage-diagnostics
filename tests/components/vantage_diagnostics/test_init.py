@@ -4,6 +4,7 @@ import asyncio
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
+from aiovantage.discovery import VantageControllerDetails
 from aiovantage.errors import (
     ClientConnectionError,
     LoginFailedError,
@@ -316,6 +317,49 @@ async def test_connection_events_set_availability(
     stream.emit(Disconnected())
     stream.emit(Connected())
     assert runtime_data.connected
+
+
+MODULE = "custom_components.vantage_diagnostics.setup"
+
+
+async def test_login_refused_while_reconnecting(
+    hass: HomeAssistant,
+    init_integration: MockConfigEntry,
+    fake_stream: type[FakeEventStream],
+) -> None:
+    """Test that a login refused after a disconnect is asked for once the controller answers again."""
+    fake_stream.start_error = LoginFailedError("Bad login")
+    controller = VantageControllerDetails(HOST, supports_ssl=True, requires_auth=True)
+    with (
+        patch(f"{MODULE}.STREAM_CHECK_INTERVAL", 0),
+        patch(
+            f"{MODULE}.get_controller_details", side_effect=[None, controller]
+        ) as details,
+    ):
+        fake_stream.instances[0].emit(Disconnected())
+        await hass.async_block_till_done(wait_background_tasks=True)
+
+    assert details.await_count == 2
+    assert state_of(init_integration) is ConfigEntryState.SETUP_ERROR
+    assert any(init_integration.async_get_active_flows(hass, {SOURCE_REAUTH}))
+
+
+async def test_reconnected_stream_is_left_alone(
+    hass: HomeAssistant,
+    init_integration: MockConfigEntry,
+    fake_stream: type[FakeEventStream],
+) -> None:
+    """Test that nothing looks for the controller once the stream has reconnected."""
+    with (
+        patch(f"{MODULE}.STREAM_CHECK_INTERVAL", 0),
+        patch(f"{MODULE}.get_controller_details") as details,
+    ):
+        fake_stream.instances[0].emit(Disconnected())
+        fake_stream.instances[0].emit(Reconnected())
+        await hass.async_block_till_done(wait_background_tasks=True)
+
+    details.assert_not_called()
+    assert len(fake_stream.instances) == 1
 
 
 async def reprogram(hass: HomeAssistant, client: FakeClient) -> list[float]:
