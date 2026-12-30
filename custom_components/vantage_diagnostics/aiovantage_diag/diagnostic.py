@@ -5,8 +5,6 @@ import datetime as dt
 
 from aiovantage.config_client import ConfigClient
 
-from .log_types import SysLogType, TriggerType
-
 
 @dataclass
 class EventLogEntry:
@@ -20,9 +18,6 @@ class EventLogEntry:
     param1: int | None = field(default=None, metadata={"name": "Param1"})
     param2: int | None = field(default=None, metadata={"name": "Param2"})
 
-    # Only set by GetEventLogNext: the position after this entry, or -1 on the last
-    position: int | None = field(default=None, metadata={"name": "Position"})
-
     @property
     def timestamp(self) -> dt.datetime | None:
         """The time of the entry, in the controller's local time."""
@@ -31,17 +26,6 @@ class EventLogEntry:
 
         try:
             return dt.datetime.fromisoformat(self.time_stamp)
-        except ValueError:
-            return None
-
-    @property
-    def trigger_type(self) -> TriggerType | None:
-        """The type of the trigger, if known."""
-        if self.event is None:
-            return None
-
-        try:
-            return TriggerType(self.event)
         except ValueError:
             return None
 
@@ -55,17 +39,6 @@ class SysLogEntry:
     time: str | None = field(default=None, metadata={"name": "Time"})
     src: str | None = field(default=None, metadata={"name": "Src"})
     msg: str | None = field(default=None, metadata={"name": "Msg"})
-
-    @property
-    def log_type(self) -> SysLogType | None:
-        """The type of the entry, if known."""
-        if self.type is None:
-            return None
-
-        try:
-            return SysLogType(self.type)
-        except ValueError:
-            return None
 
 
 @dataclass
@@ -109,14 +82,6 @@ class GetEventLog:
 
 
 @dataclass
-class GetEventLogNext:
-    """One trigger history entry, by position."""
-
-    call: int | None = field(default=None, metadata={"name": "call", "type": "Element"})
-    result: EventLogEntry | None = field(default=None, metadata={"name": "return"})
-
-
-@dataclass
 class GetSysLog:
     """The whole system log."""
 
@@ -146,7 +111,6 @@ class IDiagnostic:
     """The interface's methods, one of which a request carries."""
 
     get_event_log: GetEventLog | None = None
-    get_event_log_next: GetEventLogNext | None = None
     get_sys_log: GetSysLog | None = None
     get_modules: GetModules | None = None
 
@@ -174,30 +138,6 @@ class DiagnosticInterface:
             A list of trigger history entries.
         """
         return await client.rpc(IDiagnostic, GetEventLog, NoParams(), master=master)
-
-    @staticmethod
-    async def get_event_log_next(
-        client: ConfigClient, position: int, master: int | None = None
-    ) -> EventLogEntry | None:
-        """Get a single trigger history entry by position.
-
-        Positions count from 0 at the oldest entry held, so polling from the length
-        of the history returns new entries as they are recorded. How many entries
-        the controller keeps is not known, and neither is what it drops once full.
-        So check the timestamps of polled entries rather than relying on positions alone.
-
-        Args:
-            client: A config client instance
-            position: The position of the entry to fetch
-            master: The master number to address, defaults to the connected master
-
-        Returns:
-            The entry, or None if there is no entry at this position yet.
-        """
-        entry = await client.rpc(IDiagnostic, GetEventLogNext, position, master=master)
-
-        # Positions past the end return an empty entry
-        return entry if entry.time_stamp is not None else None
 
     @staticmethod
     async def get_sys_log(
