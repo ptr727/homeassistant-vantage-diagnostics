@@ -1,5 +1,5 @@
 name: Install HA test leg dependencies
-description: Install one HA test matrix leg's Home Assistant and pytest harness over the base requirements.
+description: Install one HA test matrix leg's Home Assistant and pytest harness over the base requirements, and type-check the minimum leg.
 
 # The hub validate task's unit-test job calls this hook once per test-matrix leg.
 # It runs after the job installs requirements*.txt into .venv and before pytest runs without re-syncing.
@@ -9,7 +9,7 @@ description: Install one HA test matrix leg's Home Assistant and pytest harness 
 
 inputs:
   leg:
-    description: The matrix leg as a JSON object, with ha-version.
+    description: The matrix leg as a JSON object, with label and ha-version.
     required: true
   directories:
     description: The resolved Python projects, one '<kind><TAB><directory>' line each. Only the root pip project is supported.
@@ -48,3 +48,10 @@ runs:
         constraints=$(.venv/bin/python -c 'import homeassistant, pathlib; print(pathlib.Path(homeassistant.__file__).parent / "package_constraints.txt")')
         uv pip install --python .venv/bin/python --constraint "$constraints" "${packages[@]}"
         echo "Testing Home Assistant $ha"
+
+    - name: Type-check against the minimum Home Assistant step
+      if: ${{ fromJSON(inputs.leg).label == 'minimum' }}
+      shell: bash
+      run: |
+        set -Eeuo pipefail
+        .venv/bin/python -m mypy

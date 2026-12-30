@@ -54,6 +54,25 @@ So an alert on the stream watches for both off and unavailable.
 The controller entities are added only when the stock integration has a device for the master this integration connects to.
 The last fault sensor reads the stored fault report and never polls.
 
+### Raise the Minimum Home Assistant Version
+
+The minimum this integration supports is the oldest version CI tests and type-checks.
+Raise it in one pull request that updates every place stating it:
+
+- The `minimum` slot in [`.github/ha-test-versions.json`](./.github/ha-test-versions.json).
+  `pytest-homeassistant` needs a release of the same number.
+- The `homeassistant` field in [`hacs.json`](./hacs.json).
+- The `min_version` field in each blueprint under `blueprints/`.
+- The README's Home Assistant version badge, its "Requirements" section, and its release notes.
+  The current entry in `HISTORY.md` states it too.
+- Any code that needs the newer API.
+
+The tests in `test_minimum_version.py` fail when `hacs.json`, a blueprint, the badge or the "Requirements" section differs from the `minimum` slot.
+Nothing checks the release notes, so update those by hand.
+
+Leave the `homeassistant==` pin in `requirements.txt` alone, since `check-ha-version.yml` moves it with the `latest-stable` slot.
+Consider raising the base version in [`version.json`](./version.json) in the same change, since users on an older Home Assistant stop getting updates.
+
 ### Checking a Module After a Swap
 
 1. Check that the module's **Hardware model**, **Hardware revision** and **Firmware version** sensors are enabled and hold values while the module still answers on the bus.
