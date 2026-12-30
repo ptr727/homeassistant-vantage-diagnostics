@@ -5,7 +5,11 @@ from dataclasses import replace
 from typing import Any, cast
 from unittest.mock import AsyncMock, MagicMock, patch
 
-from aiovantage.errors import ClientConnectionError, ClientResponseError
+from aiovantage.errors import (
+    ClientConnectionError,
+    ClientResponseError,
+    LoginFailedError,
+)
 import probatio as vol
 import pytest
 
@@ -330,6 +334,7 @@ async def test_get_module_status(
     [
         (ClientConnectionError(), "ClientConnectionError"),
         (ValueError("Bad reply"), "Bad reply"),
+        (LoginFailedError("Bad login"), "Bad login"),
     ],
 )
 async def test_get_module_status_error(

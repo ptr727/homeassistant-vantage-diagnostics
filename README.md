@@ -295,6 +295,7 @@ While its enclosure can't be read, that sensor is unknown.
 The hardware model, hardware revision, firmware version and bus error sensors keep their last values in both cases.
 A restart or reload clears those values, so they are unknown until the module is next read.
 All of these go unavailable while the event stream is down, or when no enclosure at all can be read.
+A module deleted from the Vantage project goes unavailable at the next read.
 The **Last fault** sensor reads the stored report instead, so it stays available then.
 
 The event stream is a Host Command session that carries the trigger and system log events.

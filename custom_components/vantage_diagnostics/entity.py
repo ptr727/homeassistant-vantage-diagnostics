@@ -158,9 +158,12 @@ class VantageModuleEntity(
     @property
     @override
     def available(self) -> bool:  # pyright: ignore[reportIncompatibleVariableOverride] - Home Assistant's Entity.available is a cached_property
-        # The last bus read must have succeeded, and the event stream must be up
+        # The last bus read must have succeeded, the event stream must be up, and the project must still have the module
+        runtime_data = self._entry.runtime_data
         return (
-            self.coordinator.last_update_success and self._entry.runtime_data.connected
+            self.coordinator.last_update_success
+            and runtime_data.connected
+            and runtime_data.client.modules.get(self.obj.vid) is not None
         )
 
     @property

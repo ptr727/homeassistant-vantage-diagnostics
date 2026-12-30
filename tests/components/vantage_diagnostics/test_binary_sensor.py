@@ -44,6 +44,9 @@ from .conftest import (
 )
 from .ha_common import MockConfigEntry, async_fire_time_changed
 
+OTHER_MODULE_VID = 103
+OTHER_ENCLOSURE_VID = 202
+
 ONLINE = [ModuleInfo(address=1, vid=MODULE_VID, errors=0)]
 
 
@@ -323,6 +326,24 @@ async def test_login_refused_while_running(
 
 
 @pytest.mark.usefixtures("entity_registry_enabled_by_default")
+async def test_module_deleted_from_the_project(
+    hass: HomeAssistant,
+    init_integration: MockConfigEntry,
+    client: FakeClient,
+    modules_read: AsyncMock,
+) -> None:
+    """Test that a module no longer in the project is unavailable, not off the bus."""
+    # Another module keeps the enclosure read
+    client.modules.objects = [make_module(OTHER_MODULE_VID, "Module 2")]
+    modules_read.return_value = []
+
+    await runtime_of(init_integration).module_status.async_refresh()
+    await hass.async_block_till_done()
+
+    assert state_of(hass) == STATE_UNAVAILABLE
+
+
+@pytest.mark.usefixtures("entity_registry_enabled_by_default")
 async def test_unavailable_while_stream_down(
     hass: HomeAssistant,
     init_integration: MockConfigEntry,
@@ -552,6 +573,26 @@ async def test_read_status_interrupted(init_integration: MockConfigEntry) -> Non
         )
 
     assert status.failed == {ENCLOSURE_VID: UNLOADED}
+
+
+async def test_read_status_login_refused(
+    init_integration: MockConfigEntry, client: FakeClient, modules_read: AsyncMock
+) -> None:
+    """Test that a refused login fails every enclosure without logging in again for each."""
+    runtime_data = runtime_of(init_integration)
+    other = make_module(OTHER_MODULE_VID, "Module 2")
+    other.parent = SimpleNamespace(vid=OTHER_ENCLOSURE_VID)
+    client.modules.objects.append(other)
+    modules_read.reset_mock()
+    modules_read.side_effect = LoginFailedError("Bad login")
+
+    status = await read_module_status(
+        runtime_data.client, runtime_data.object_names, runtime_data.rpc
+    )
+
+    modules_read.assert_awaited_once()
+    assert set(status.failed) == {ENCLOSURE_VID, OTHER_ENCLOSURE_VID}
+    assert not status.enclosures
 
 
 async def test_read_status_enclosure_without_position(
