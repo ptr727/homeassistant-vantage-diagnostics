@@ -54,7 +54,7 @@ The blueprint keys off each trigger's `trigger_type`, so it works with any progr
 
 | Kind | Event | Notifies when | Example message |
 | --- | --- | --- | --- |
-| `fault` | `vantage_diagnostics_module_fault` | The module is watched | `Module 2 lost Line A at 06:47. Other lines on the same breaker lost power too. Loads that were on: Kitchen Cans (100%, on Line A), Hall Sconces (40%).` |
+| `fault` | `vantage_diagnostics_module_fault` | The module is watched | `Module 2 lost Line A at 06:47. Any other lines on the same breaker lost power too. Loads that were on: Kitchen Cans (100%, on Line A), Hall Sconces (40%).` |
 | `recovered` | `vantage_diagnostics_module_recovered` | The module is watched | `Module 2 is back on its bus after 3 min 12 s.` |
 | `out_of_range` | `vantage_diagnostics_trigger` | The sensor's module and the task are watched, and the trigger is no side effect | `Power Sensor - Line A on Module 2 is out of range.` |
 | `in_range` | `vantage_diagnostics_trigger` | As for `out_of_range` | `Power Sensor - Line A on Module 2 is back in range.` |
@@ -65,7 +65,7 @@ Otherwise it reads `Module 2 raised a fault at 06:47.`
 A fault lists each load on the whole module that was not off, with the level the controller last commanded.
 A load with no known level shows as `unknown`.
 On an SDM-12, each load on the named line feed says so.
-A named line feed also adds that other lines on the same breaker lost power too.
+A named line feed also adds that any other lines on the same breaker lost power too.
 The controller names only one lost line feed, so the message assumes no particular breaker wiring.
 When every load was off, the message says `None of its loads were on.`
 A range trigger from a sensor on no module is watched only while **Modules** is empty.
@@ -150,7 +150,7 @@ A breaker that feeds every line feed of the module produces the sequence below, 
 So the trip sends two notifications, such as these.
 
 ```text
-Module 2 lost Line A at 06:47. Other lines on the same breaker lost power too. Loads that were on: Kitchen Cans (100%, on Line A), Hall Sconces (40%).
+Module 2 lost Line A at 06:47. Any other lines on the same breaker lost power too. Loads that were on: Kitchen Cans (100%, on Line A), Hall Sconces (40%).
 Module 2 is back on its bus after 3 min 12 s.
 ```
 
