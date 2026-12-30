@@ -30,6 +30,6 @@ def test_blueprint_minimum() -> None:
 def test_readme_minimum() -> None:
     """The README badge and requirements state the tested minimum."""
     lines = (ROOT / "README.md").read_text().splitlines()
-    release = MINIMUM.rpartition(".")[0]
+    release = MINIMUM.removesuffix(".0")
     assert any(f"/Home_Assistant-{MINIMUM}%2B-" in line for line in lines)
     assert f"- Home Assistant {release} or later." in lines
