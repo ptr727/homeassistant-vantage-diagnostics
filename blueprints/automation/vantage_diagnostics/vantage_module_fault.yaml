@@ -214,13 +214,13 @@ variables:
     {% if kind == 'fault' %}
       {% set at = (report.time | as_datetime | as_local).strftime('%H:%M') %}
       {% if report.line_feed_name %}
-        {{ report.module_name }} lost {{ report.line_feed_name }} at {{ at }}. A shared breaker cuts its other lines too.
+        {{ report.module_name }} lost {{ report.line_feed_name }} at {{ at }}. Other lines on the same breaker lost power too.
       {%- elif report.signal == 'offline' %}
         {{ report.module_name }} dropped off its bus at {{ at }}.
       {%- else %}
         {{ report.module_name }} raised a fault at {{ at }}.
       {%- endif %}
-      {#- The controller names one line, but a shared breaker cuts them all, so list the whole module #}
+      {#- The controller names one line, but others may share its breaker, so list the whole module #}
       {%- set on = report.loads | rejectattr('level', 'eq', 0) | list %}
       {%- if on %} Loads that were on: {% for load in on %}{{ load.name }} ({{ level(load) }}{% if load.on_missing_line and report.line_feed_name %}, on {{ report.line_feed_name }}{% endif %}){{ ', ' if not loop.last else '.' }}{% endfor %}
       {%- elif report.loads %} None of its loads were on.
