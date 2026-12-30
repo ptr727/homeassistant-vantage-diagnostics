@@ -18,9 +18,12 @@ It installs through the Home Assistant Marketplace.
 
 [![Build Status][buildstatus-shield]][actions-link]\
 [![Last Commit][lastcommit-shield]][commits-link]\
-[![Coverage][coverage-shield]][coverage-link]
+[![Coverage][coverage-shield]][coverage-link]\
+[![Home Assistant][haversion-shield]][haversion-link]
 
 ### Releases <!-- omit from toc -->
+
+Releases ship on demand.
 
 [![GitHub Release][releaseversion-shield]][releases-link]\
 [![GitHub Pre-Release][prereleaseversion-shield]][releases-link]
@@ -40,6 +43,8 @@ See [Release History][history] for complete release notes and older versions.
 
 - [Overview](#overview)
 - [Requirements](#requirements)
+- [Installation](#installation)
+- [Configuration](#configuration)
 - [Events](#events)
   - [`vantage_diagnostics_trigger`](#vantage_diagnostics_trigger)
   - [`vantage_diagnostics_system_log`](#vantage_diagnostics_system_log)
@@ -48,8 +53,6 @@ See [Release History][history] for complete release notes and older versions.
 - [Entities](#entities)
 - [Services](#services)
 - [Blueprints](#blueprints)
-- [Installation](#installation)
-- [Configuration](#configuration)
 - [Examples](#examples)
 - [Known Limitations](#known-limitations)
 - [Troubleshooting](#troubleshooting)
@@ -94,6 +97,30 @@ Use it to:
 
 Every module in the controller's project gets the module entities, whatever its model.
 Matching loads to a line feed is known for the SDM-12 only, as [Known Limitations](#known-limitations) says.
+
+<!-- ha-marketplace:exclude-start -->
+
+## Installation
+
+Install and set up the [Vantage InFusion][vantage-integration-link] integration by loopj first, and wait for it to load, then follow these steps.
+The Marketplace is built into Home Assistant 2026.11 or later, where it replaced HACS.
+
+1. Confirm the Vantage InFusion integration is installed and shows as loaded under **Settings -> Devices & services**.
+1. Open this repository in the Marketplace with the button below. Or open **Settings -> Marketplace**, select **Add from link**, and enter `https://github.com/ptr727/homeassistant-vantage-diagnostics`.
+   The Marketplace asks you to connect a GitHub account first if you have not.
+1. Install **Vantage Diagnostics** and restart Home Assistant.
+1. Open **Settings -> Devices & services -> Add Integration** and add **Vantage Diagnostics**.
+
+[![Open this repository in the Marketplace][marketplace-shield]][marketplace-link]
+
+<!-- ha-marketplace:exclude-end -->
+
+## Configuration
+
+After you install it and restart Home Assistant, add **Vantage Diagnostics** under **Settings -> Devices & services -> Add Integration**.
+It has no configuration of its own.
+It takes the connection settings of the stock Vantage InFusion integration, which must be set up and loaded before you add this one.
+With several stock entries loaded, the setup flow asks which controller to add diagnostics to.
 
 ## Events
 
@@ -260,7 +287,7 @@ So an automation that alerts on it watches for both off and unavailable.
 
 ## Services
 
-Each service is response-only, so call it from an automation or script with a `response_variable`, or from **Developer tools -> Actions**.
+Each service is response-only, so call it from an automation or script with a `response_variable`, or from **Settings -> Tools -> Actions**.
 Each but the fault report service reads every loaded controller, and on a project with several masters it reads each master in turn.
 Every entry carries the `host` of the controller this integration connects to, which tells entries from different stock entries apart.
 A trigger history or system log entry names the master it was read from in `master`.
@@ -289,30 +316,6 @@ Each names its source, so **Re-import blueprint** in its menu fetches the latest
 | Blueprint | What it does |
 | --- | --- |
 | [Vantage module fault][blueprint-module-fault] | Notifies when a module faults, such as when its breaker trips, and when it recovers. It also notifies on genuine out-of-range and back-in-range readings, and drops the readings the integration flags as side effects of a module fault. Its doc walks through a tripped module breaker |
-
-<!-- ha-marketplace:exclude-start -->
-
-## Installation
-
-Install and set up the [Vantage InFusion][vantage-integration-link] integration by loopj first, and wait for it to load, then follow these steps.
-The Marketplace is built into Home Assistant 2026.11 and later, where it replaced HACS.
-
-1. Confirm the Vantage InFusion integration is installed and shows as loaded under **Settings -> Devices & Services**.
-1. Open this repository in the Marketplace with the button below. Or open **Settings -> Marketplace**, select **Add from link**, and enter `https://github.com/ptr727/homeassistant-vantage-diagnostics`.
-   The Marketplace asks you to connect a GitHub account first if you have not.
-1. Install **Vantage Diagnostics** and restart Home Assistant.
-1. Open **Settings -> Devices & Services -> Add Integration** and add **Vantage Diagnostics**.
-
-[![Open this repository in the Marketplace][marketplace-shield]][marketplace-link]
-
-<!-- ha-marketplace:exclude-end -->
-
-## Configuration
-
-After you install it and restart Home Assistant, add **Vantage Diagnostics** under **Settings -> Devices & Services -> Add Integration**.
-It has no configuration of its own.
-It takes the connection settings of the stock Vantage InFusion integration, which must be set up and loaded before you add this one.
-With several stock entries loaded, the setup flow asks which controller to add diagnostics to.
 
 ## Examples
 
@@ -361,7 +364,7 @@ sequence:
 | Adding it says to set up the Vantage InFusion integration first | Set up that integration and wait until it shows as loaded, then add this one again |
 | The entry says to install or update the Vantage InFusion integration | That integration is missing or too old. Install or update it, then restart Home Assistant |
 | The entry says the Vantage InFusion entry was removed | Delete this entry, then add it again to attach it to the new one |
-| Every entity is unavailable, the **Event stream** sensor included | The entry could not set up, and its line under **Settings -> Devices & Services** says why. It retries by itself when the Vantage InFusion integration is not loaded or the controller does not answer. The rows above cover the other reasons |
+| Every entity is unavailable, the **Event stream** sensor included | The entry could not set up, and its line under **Settings -> Devices & services** says why. It retries by itself when the Vantage InFusion integration is not loaded or the controller does not answer. The rows above cover the other reasons |
 | Only the module entities are unavailable | Check the **Event stream** sensor. While it is off the controller is unreachable, and it reconnects by itself. While it is on, no enclosure could be read, and the Home Assistant log names the error |
 | No trigger or system log events fire | The controller's firmware may lack the enhanced log. The diagnostics file shows this as `enhanced_log: false` |
 | A name reads `VID` and a number | The object has no name, or the controller did not answer when it was asked. A name that could not be read is asked for again the next time it is needed |
@@ -369,7 +372,7 @@ sequence:
 
 ## Removal
 
-1. Open **Settings -> Devices & Services**, select **Vantage Diagnostics**, and delete each of its entries. That also deletes their stored fault reports.
+1. Open **Settings -> Devices & services**, select **Vantage Diagnostics**, and delete each of its entries. That also deletes their stored fault reports.
 1. Open **Vantage Diagnostics** in **Settings -> Marketplace** and uninstall it.
 1. Restart Home Assistant.
 1. Delete or change each automation, script and dashboard that uses its events, entities or services.
@@ -450,6 +453,7 @@ Licensed under the [MIT License][license]\
 
 [buildstatus-shield]: https://img.shields.io/github/actions/workflow/status/ptr727/homeassistant-vantage-diagnostics/test-pull-request.yml?logo=github&label=Build%20Status
 [coverage-shield]: https://img.shields.io/codecov/c/github/ptr727/homeassistant-vantage-diagnostics?logo=codecov&label=Coverage
+[haversion-shield]: https://img.shields.io/badge/Home_Assistant-2026.11.0%2B-41BDF5?logo=homeassistant
 [lastcommit-shield]: https://img.shields.io/github/last-commit/ptr727/homeassistant-vantage-diagnostics?logo=github&label=Last%20Commit
 [license-shield]: https://img.shields.io/github/license/ptr727/homeassistant-vantage-diagnostics?label=License
 [marketplace-shield]: https://my.home-assistant.io/badges/marketplace_repository.svg
@@ -494,6 +498,7 @@ Licensed under the [MIT License][license]\
 [github-dependabot-link]: https://github.com/dependabot
 [hacs-link]: https://hacs.xyz/
 [hassfest-link]: https://github.com/home-assistant/actions
+[haversion-link]: https://www.home-assistant.io/blog/categories/release-notes/
 [home-assistant-link]: https://www.home-assistant.io/
 [jq-link]: https://jqlang.org/
 [markdownlint-cli2-link]: https://github.com/DavidAnson/markdownlint-cli2
