@@ -16,7 +16,7 @@ permissions: {}
 jobs:
 
   # One entry per target this repo builds, listing that target's own paths, so a touched target never falls through unfiltered (D1.1).
-  # The build-release-asset hook builds the target, so .github/actions/** is listed too.
+  # The build-release-asset hook builds the target, so its directory is listed too.
   changes:
     name: Detect changed targets job
     runs-on: ubuntu-latest
@@ -40,7 +40,7 @@ jobs:
               - 'custom_components/**'
               - 'hacs.json'
               - 'version.json'
-              - '.github/actions/**'
+              - '.github/actions/build-release-asset/**'
 
   # The hub gate takes its pytest legs as an input, so they are read from .github/ha-test-versions.json at run time.
   read-versions:
@@ -78,7 +78,7 @@ jobs:
       python-versions: '["3.14"]'
       test-matrix: ${{ needs.read-versions.outputs.matrix }}
 
-  # Smoke mode builds vantage_diagnostics.zip through the build-release-asset hook and never uploads or publishes it (WORKFLOW.md D1.4).
+  # Smoke mode builds vantage_diagnostics.zip through the build-release-asset hook and never uploads or publishes it (WORKFLOW.md D1.3).
   # It runs only when the target's paths changed, or on a dispatch.
   smoke-build:
     name: Smoke build job

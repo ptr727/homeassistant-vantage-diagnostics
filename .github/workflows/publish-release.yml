@@ -85,7 +85,7 @@ jobs:
       needs.plan.outputs.publish == 'true' &&
       needs.validate.result == 'success'
     uses: ptr727/ProjectTemplate/.github/workflows/build-release-task.yml@f04de800a640b8cca35c6481cb7ee6416d35547a # 2.0.1980
-    # The hub task's release upload, artifact cleanup, and supersede dispatch-and-cancel (WORKFLOW.md D4.8) all write with GITHUB_TOKEN.
+    # The hub task's release upload, artifact cleanup, and supersede dispatch-and-cancel (WORKFLOW.md D4.7) all write with GITHUB_TOKEN.
     permissions:
       contents: write
       actions: write
