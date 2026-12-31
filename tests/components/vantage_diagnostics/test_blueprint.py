@@ -136,17 +136,19 @@ def local_time(time: str) -> str:
 
 @pytest.mark.usefixtures("blueprint_dir")
 async def test_fault_and_recovery(hass: HomeAssistant) -> None:
-    """Test that a fault names the loads on its missing line, and a recovery its outage."""
+    """Test that a fault names its line or bus drop, and a recovery its outage."""
     notified = await setup_blueprint(hass, modules=[module_device(hass).id])
 
     hass.bus.async_fire(EVENT_MODULE_FAULT, fault_data())
     hass.bus.async_fire(
         EVENT_MODULE_FAULT,
-        fault_data(line_feed=None, line_feed_name=None, signal="offline"),
+        fault_data(line_feed=None, line_feed_name=None, signal="offline", loads=[]),
     )
     hass.bus.async_fire(
         EVENT_MODULE_FAULT,
-        fault_data(line_feed=None, line_feed_name=None, signal="module_alert"),
+        fault_data(
+            line_feed=None, line_feed_name=None, signal="module_alert", loads=[]
+        ),
     )
     hass.bus.async_fire(EVENT_MODULE_RECOVERED, fault_data(outage=125.4))
     hass.bus.async_fire(EVENT_MODULE_RECOVERED, fault_data(outage=8.0))
@@ -160,7 +162,9 @@ async def test_fault_and_recovery(hass: HomeAssistant) -> None:
             "fault",
             (
                 f"Module 1 lost Line A at {at}. "
-                "Loads on it: Kitchen Cans (100%), Pantry (off), Hall Sconces (40%)."
+                "If its breaker tripped, any other lines on it lost power too. "
+                "Loads that were on: Kitchen Cans (100%, on Line A), "
+                "Hall Sconces (40%, on Line A), Porch (100%)."
             ),
         ),
         ("fault", f"Module 1 dropped off its bus at {at}."),
@@ -170,6 +174,81 @@ async def test_fault_and_recovery(hass: HomeAssistant) -> None:
     ]
     assert notified[0].data["title"] == "Vantage module fault"
     assert notified[3].data["title"] == "Vantage module recovered"
+
+
+def load(name: str, level: float | None, on_missing_line: bool) -> dict[str, Any]:
+    """Return a load as the fault report carries it."""
+    return {"name": name, "on_missing_line": on_missing_line, "level": level}
+
+
+@pytest.mark.parametrize(
+    ("fields", "expected"),
+    [
+        pytest.param(
+            {
+                "loads": [
+                    load("Kitchen Cans", 100.0, True),
+                    load("Pantry", 0.0, True),
+                    load("Hall Sconces", 40.0, False),
+                ]
+            },
+            "lost Line A at {at}. If its breaker tripped, any other lines on it lost power too. "
+            "Loads that were on: Kitchen Cans (100%, on Line A), Hall Sconces (40%).",
+            id="loads_on_several_lines",
+        ),
+        pytest.param(
+            {
+                "loads": [
+                    load("Kitchen Cans", 0.0, True),
+                    load("Hall Sconces", 0.0, False),
+                ]
+            },
+            "lost Line A at {at}. If its breaker tripped, any other lines on it lost power too. "
+            "None of its loads were on.",
+            id="everything_off",
+        ),
+        pytest.param(
+            {
+                "line_feed": None,
+                "line_feed_name": None,
+                "signal": "offline",
+                "loads": [
+                    load("Kitchen Cans", 100.0, False),
+                    load("Pantry", 0.0, False),
+                    load("Hall Sconces", 40.0, False),
+                ],
+            },
+            "dropped off its bus at {at}. "
+            "Loads that were on: Kitchen Cans (100%), Hall Sconces (40%).",
+            id="bus_drop",
+        ),
+        pytest.param(
+            {"loads": [load("Pantry", None, True)]},
+            "lost Line A at {at}. If its breaker tripped, any other lines on it lost power too. "
+            "Loads that were on: Pantry (unknown, on Line A).",
+            id="unknown_level",
+        ),
+        pytest.param(
+            {"loads": []},
+            "lost Line A at {at}. If its breaker tripped, any other lines on it lost power too.",
+            id="no_loads",
+        ),
+    ],
+)
+@pytest.mark.usefixtures("blueprint_dir")
+async def test_fault_loads(
+    hass: HomeAssistant, fields: dict[str, Any], expected: str
+) -> None:
+    """Test that a fault lists every load on the module that was not off."""
+    notified = await setup_blueprint(hass)
+
+    hass.bus.async_fire(EVENT_MODULE_FAULT, fault_data(**fields))
+    await hass.async_block_till_done()
+
+    at = local_time(fault_data()["time"])
+    assert [event.data["message"] for event in notified] == [
+        f"Module 1 {expected.format(at=at)}"
+    ]
 
 
 @pytest.mark.usefixtures("blueprint_dir")

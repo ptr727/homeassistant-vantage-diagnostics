@@ -6,9 +6,7 @@ rules:
   common-modules: done
   config-flow: done
   config-flow-test-coverage: done
-  dependency-transparency:
-    status: exempt
-    comment: The integration declares no requirements and uses the aiovantage the stock integration installs.
+  dependency-transparency: done
   docs-actions: done
   docs-high-level-description: done
   docs-installation-instructions: done
@@ -17,9 +15,7 @@ rules:
   entity-unique-id: done
   has-entity-name: done
   runtime-data: done
-  test-before-configure:
-    status: exempt
-    comment: The flow only picks a loaded stock entry and makes no connection.
+  test-before-configure: done
   test-before-setup: done
   unique-config-entry: done
 
@@ -34,20 +30,14 @@ rules:
   integration-owner: done
   log-when-unavailable: done
   parallel-updates: done
-  reauthentication-flow:
-    status: exempt
-    comment: The stock integration holds the credentials and handles reauthentication.
+  reauthentication-flow: done
   test-coverage: done
 
   # Gold
   devices: done
   diagnostics: done
-  discovery:
-    status: exempt
-    comment: The integration follows a stock entry and discovers nothing.
-  discovery-update-info:
-    status: exempt
-    comment: The integration follows a stock entry and discovers nothing.
+  discovery: done
+  discovery-update-info: done
   docs-data-update: done
   docs-examples: done
   docs-known-limitations: done
@@ -64,9 +54,7 @@ rules:
   entity-translations: done
   exception-translations: done
   icon-translations: done
-  reconfiguration-flow:
-    status: exempt
-    comment: The only setting is the stock entry followed, which a user changes by adding a new entry.
+  reconfiguration-flow: done
   repair-issues:
     status: exempt
     comment: A removed stock entry fails setup with a translated error that says to delete and re-add this entry, so no repair issue is raised.

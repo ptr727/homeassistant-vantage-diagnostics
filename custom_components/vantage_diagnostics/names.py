@@ -1,4 +1,4 @@
-"""Resolve Vantage object names, including objects the stock integration doesn't load."""
+"""Resolve Vantage object names, including objects the client doesn't load."""
 
 import asyncio
 from functools import partial
@@ -6,7 +6,7 @@ from typing import Any, NamedTuple
 
 from aiovantage import Vantage
 from aiovantage.config_client import ConfigurationInterface
-from aiovantage.errors import ClientError
+from aiovantage.errors import ClientError, LoginFailedError, LoginRequiredError
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
@@ -75,7 +75,17 @@ class ObjectNames:
 
     async def info(self, vid: int) -> ObjectInfo:
         """Return the name, parent and position of an object."""
-        # Objects the stock integration loaded, such as buttons, sensors, modules and tasks
+        try:
+            return await self._lookup(vid)
+        except LoginFailedError, LoginRequiredError:
+            return ObjectInfo(f"VID {vid}", None, None)
+
+    async def position(self, vid: int) -> int | None:
+        """Return the position of an object, raising when the controller refuses the login."""
+        return (await self._lookup(vid)).position
+
+    async def _lookup(self, vid: int) -> ObjectInfo:
+        # Objects the client loaded, such as buttons, sensors, modules and tasks
         if vid in self._vantage:
             obj = self._vantage[vid]
             return ObjectInfo(obj.name or f"VID {vid}", parent_vid(obj), position(obj))
@@ -122,6 +132,8 @@ class ObjectNames:
         except ClientError as err:
             # Not cached, so the next lookup tries again
             LOGGER.debug("Failed to look up object %d: %s", vid, err)
+            if isinstance(err, (LoginFailedError, LoginRequiredError)):
+                raise
             return ObjectInfo(f"VID {vid}", None, None)
         except Exception:  # noqa: BLE001
             # Retry next time as for a ClientError.

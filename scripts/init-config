@@ -4,7 +4,7 @@
 # The default_config entry is intentionally omitted.
 # It loads the full HA stack, whose heavy optional dependencies are not installed in the devcontainer.
 # A single integration does not need them.
-# This integration reuses the stock Vantage InFusion connection, so that integration must be added first.
+# This integration's entities join the stock Vantage InFusion integration's devices, so that integration must be added first.
 # Once HA is up, add Vantage InFusion, then Vantage Diagnostics, from the UI.
 # Use Settings -> Devices & Services -> Add Integration.
 

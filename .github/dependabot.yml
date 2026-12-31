@@ -70,7 +70,7 @@ updates:
       # The pytest-homeassistant package pins the Home Assistant release of its own version.
       # It moves in lockstep with .github/ha-test-versions.json via check-ha-version.yml.
       - dependency-name: "pytest-homeassistant"
-      # The aiovantage pin stands in for the version the stock integration installs.
+      # The aiovantage pin follows the stock integration's exact pin, which decides the version Home Assistant installs.
       # It moves only when that integration's pin does.
       - dependency-name: "aiovantage"
 
@@ -90,5 +90,5 @@ updates:
     ignore:
       - dependency-name: "homeassistant"
       - dependency-name: "pytest-homeassistant"
-      # The aiovantage pin stands in for the version the stock integration installs.
+      # The aiovantage pin follows the stock integration's exact pin, which decides the version Home Assistant installs.
       - dependency-name: "aiovantage"

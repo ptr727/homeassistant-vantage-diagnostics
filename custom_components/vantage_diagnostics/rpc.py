@@ -1,4 +1,4 @@
-"""Run requests on the stock integration's config connection without ever cancelling one."""
+"""Run requests on the shared config connection, which a cancelled caller leaves running."""
 
 import asyncio
 from collections.abc import Awaitable, Callable
@@ -15,47 +15,46 @@ SHUTDOWN_TIMEOUT = 10.0
 class SharedRpc:
     """Run each request in a task of its own, so cancelling the caller can't cancel it.
 
-    The config connection belongs to the stock integration.
-    A cancelled request leaves its reply unread, and the stock integration's next request would read it.
-    So a request already sent always runs to its end, and only the wait for it is cancelled.
+    Every reader in this integration shares one config connection.
+    A cancelled request leaves its reply unread, and the next request would read it.
+    So a request already sent runs on, and only the wait for it is cancelled.
+    The shutdown alone cancels one, just before the connection closes.
     """
 
-    def __init__(
-        self, usable: Callable[[], bool], close_if_released: Callable[[], None]
-    ) -> None:
-        """Initialize the runner.
-
-        Given whether the stock client may still be used, and how to close its connection once the stock integration no longer uses it.
-        """
-        self._usable = usable
-        self._close_if_released = close_if_released
+    def __init__(self) -> None:
+        """Initialize the runner."""
         self._tasks: set[asyncio.Future[Any]] = set()
         self._closed = False
 
     @property
     def usable(self) -> bool:
         """Return whether a new request may still be sent."""
-        return not self._closed and self._usable()
+        return not self._closed
 
     async def run[T](self, request: Callable[[], Awaitable[T]]) -> T:
-        """Send a request, unless the stock client has gone or this runner is shut down."""
+        """Send a request, unless this runner is shut down."""
         task: asyncio.Future[T] = asyncio.ensure_future(self._send(request))
         self._tasks.add(task)
         task.add_done_callback(self._done)
 
         # Shielded, so cancelling this wait leaves the request running
-        return await asyncio.shield(task)
+        try:
+            return await asyncio.shield(task)
+        except asyncio.CancelledError:
+            # The shutdown gave up on the request, while this caller is not being cancelled itself
+            if (
+                task.cancelled()
+                and (current := asyncio.current_task()) is not None
+                and not current.cancelling()
+            ):
+                raise ClientConnectionError(UNLOADED) from None
+            raise
 
     async def _send[T](self, request: Callable[[], Awaitable[T]]) -> T:
-        # Checked in the task rather than in run(), since the task's first step comes later and the stock entry may have started unloading by then.
+        # Checked in the task rather than in run(), since the task's first step comes later and the shutdown may have started by then
         if not self.usable:
             raise ClientConnectionError(UNLOADED)
-        try:
-            return await request()
-        finally:
-            # A request that was reconnecting when the stock unload closed the client finishes opening the connection after that close.
-            # Nothing else would close that connection.
-            self._close_if_released()
+        return await request()
 
     def _done(self, task: asyncio.Future[Any]) -> None:
         self._tasks.discard(task)
@@ -69,11 +68,17 @@ class SharedRpc:
         self._closed = True
 
     async def async_shutdown(self) -> None:
-        """Refuse new requests, then wait for those already sent."""
+        """Refuse new requests, then wait for those already sent.
+
+        A request still running at the timeout is cancelled, since the connection closes next.
+        """
         self.close()
         if not self._tasks:
             return
 
         _, pending = await asyncio.wait(set(self._tasks), timeout=SHUTDOWN_TIMEOUT)
         if pending:
-            LOGGER.debug("%d request(s) still running after shutdown", len(pending))
+            LOGGER.debug("Cancelling %d request(s) still running", len(pending))
+            for task in pending:
+                task.cancel()
+            await asyncio.wait(pending)

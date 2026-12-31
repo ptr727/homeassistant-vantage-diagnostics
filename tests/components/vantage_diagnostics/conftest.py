@@ -6,6 +6,7 @@ from types import SimpleNamespace
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock, PropertyMock, patch
 
+from aiovantage.discovery import VantageControllerDetails
 import pytest
 from xsdata.formats.dataclass.models.generics import AnyElement
 
@@ -31,6 +32,9 @@ KEYPAD_VID = 111
 CONTROLLER_VID = 112
 TASK_VID = 120
 MASTER_VID = 130
+SERIAL = 123456
+USERNAME = "administrator"
+PASSWORD = "example-password"
 
 
 def runtime_of(entry: MockConfigEntry) -> VantageDiagnosticsData:
@@ -68,6 +72,7 @@ class FakeController:
     def __init__(self, objects: list[Any]) -> None:
         """Hold the objects."""
         self.objects = objects
+        self.initialize = AsyncMock()
         self.subscribers: list[tuple[type, Callable[[Any], None]]] = []
 
     def __iter__(self) -> Any:
@@ -103,7 +108,7 @@ def make_module(vid: int = MODULE_VID, name: str = "Module 1") -> SimpleNamespac
 
 
 class FakeClient:
-    """A stand-in for the stock integration's aiovantage client."""
+    """A stand-in for this integration's aiovantage client."""
 
     def __init__(self) -> None:
         """Build a small constructed project."""
@@ -111,12 +116,24 @@ class FakeClient:
         self.peers: list[int] = []
         self.master_number: int | None = 1
         self.config_client = MagicMock(name="config_client")
+        self.close = MagicMock()
         self.modules = FakeController([make_module()])
         self.masters = FakeController(
-            [SimpleNamespace(vid=MASTER_VID, name="Controller", number=1)]
+            [
+                SimpleNamespace(
+                    vid=MASTER_VID, name="Controller", number=1, serial_number=SERIAL
+                )
+            ]
         )
         self.loads = FakeController([])
         self.omni_sensors = FakeController([])
+        self.stations = FakeController([])
+        self.buttons = FakeController([])
+        self.dry_contacts = FakeController([])
+        self.light_sensors = FakeController([])
+        self.temperatures = FakeController([])
+        self.anemo_sensors = FakeController([])
+        self.tasks = FakeController([])
         self.objects = {
             MODULE_VID: self.modules.objects[0],
             BUTTON_VID: SimpleNamespace(
@@ -250,8 +267,22 @@ def fake_stream(
 
 @pytest.fixture
 def client() -> FakeClient:
-    """Return the stock client."""
+    """Return the client this integration creates."""
     return FakeClient()
+
+
+@pytest.fixture(autouse=True)
+def vantage_class(client: FakeClient) -> Generator[MagicMock]:
+    """Replace the aiovantage client class with one returning the fake client."""
+    with patch(
+        "custom_components.vantage_diagnostics.setup.Vantage", return_value=client
+    ) as cls:
+        yield cls
+
+
+@pytest.fixture(autouse=True)
+def no_zeroconf(mock_async_zeroconf: MagicMock) -> None:
+    """Keep the zeroconf integration, which this one depends on, off the network."""
 
 
 def add_vantage_entry(
@@ -259,19 +290,16 @@ def add_vantage_entry(
     client: FakeClient,
     state: ConfigEntryState = ConfigEntryState.LOADED,
 ) -> MockConfigEntry:
-    """Add a stock entry holding the client, and a device for each controller and module."""
+    """Add a stock entry with a device for each of the project's controllers and modules.
+
+    It holds no login and no client, so a test fails if this integration looks for either.
+    """
     entry = MockConfigEntry(
         domain=VANTAGE_DOMAIN,
         title="Vantage InFusion",
-        data={
-            CONF_HOST: HOST,
-            CONF_SSL: True,
-            CONF_USERNAME: "user",
-            CONF_PASSWORD: "secret",
-        },
+        unique_id=str(client.masters.objects[0].serial_number),
     )
     entry.add_to_hass(hass)
-    entry.runtime_data = SimpleNamespace(client=client)
     entry.mock_state(hass, state)
     registry = dr.async_get(hass)
     for obj in [*client.masters, *client.modules]:
@@ -279,8 +307,28 @@ def add_vantage_entry(
             config_entry_id=entry.entry_id,
             identifiers={(VANTAGE_DOMAIN, str(obj.vid))},
             name=obj.name,
+            serial_number=str(serial)
+            if (serial := getattr(obj, "serial_number", None))
+            else None,
         )
     return entry
+
+
+def make_entry(vantage_entry: MockConfigEntry, host: str = HOST) -> MockConfigEntry:
+    """Return a signed-in companion entry for a stock entry's controller."""
+    return MockConfigEntry(
+        domain=DOMAIN,
+        title="Vantage InFusion Diagnostics",
+        version=2,
+        data={
+            CONF_VANTAGE_ENTRY_ID: vantage_entry.entry_id,
+            CONF_HOST: host,
+            CONF_SSL: True,
+            CONF_USERNAME: USERNAME,
+            CONF_PASSWORD: PASSWORD,
+        },
+        unique_id=vantage_entry.unique_id,
+    )
 
 
 def last_fault_id(hass: HomeAssistant) -> str:
@@ -302,13 +350,8 @@ def vantage_entry(hass: HomeAssistant, client: FakeClient) -> MockConfigEntry:
 
 @pytest.fixture
 def config_entry(vantage_entry: MockConfigEntry) -> MockConfigEntry:
-    """Return a companion entry following the stock entry."""
-    return MockConfigEntry(
-        domain=DOMAIN,
-        title="Vantage InFusion Diagnostics",
-        data={CONF_VANTAGE_ENTRY_ID: vantage_entry.entry_id},
-        unique_id=vantage_entry.entry_id,
-    )
+    """Return a companion entry for the stock entry's controller."""
+    return make_entry(vantage_entry)
 
 
 @pytest.fixture(autouse=True)
@@ -362,6 +405,38 @@ def forget_setup_lookup(
 ) -> None:
     """Forget the enclosure lookup the bus read at setup made, so a test counts only its own."""
     enclosure_lookup.reset_mock()
+
+
+class Controller:
+    """The replies of a controller to the sign-in checks."""
+
+    def __init__(self, details: AsyncMock, valid: AsyncMock, serial: AsyncMock) -> None:
+        """Hold the mocked checks."""
+        self.details = details
+        self.valid = valid
+        self.serial = serial
+
+
+@pytest.fixture
+def requires_auth() -> bool:
+    """Whether the controller needs a login."""
+    return True
+
+
+@pytest.fixture
+def controller(requires_auth: bool) -> Generator[Controller]:
+    """Answer the sign-in checks as a reachable controller that accepts the login."""
+
+    async def details(host: str, **_: Any) -> VantageControllerDetails:
+        return VantageControllerDetails(host, True, requires_auth)
+
+    module = "custom_components.vantage_diagnostics.config_flow"
+    with (
+        patch(f"{module}.get_controller_details", side_effect=details) as get_details,
+        patch(f"{module}.validate_credentials", return_value=True) as valid,
+        patch(f"{module}.get_serial_from_controller", return_value=SERIAL) as serial,
+    ):
+        yield Controller(get_details, valid, serial)
 
 
 @pytest.fixture

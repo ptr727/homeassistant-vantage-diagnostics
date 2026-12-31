@@ -8,7 +8,6 @@ from aiovantage import Vantage
 from aiovantage.errors import ClientResponseError
 import probatio as vol
 
-from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import (
     HomeAssistant,
     ServiceCall,
@@ -130,7 +129,7 @@ async def read_trigger_history(
     entries: list[dict[str, Any]] = []
     masters = _masters(vantage)
     for index, master in enumerate(masters):
-        # The stock integration, which owns the client, may have unloaded mid-read
+        # The entry may have unloaded mid-read
         if not rpc.usable:
             errors.extend(_not_read(vantage, masters[index:], UNLOADED))
             break
@@ -190,7 +189,7 @@ async def _system_log(
     entries: list[JsonValueType] = []
     masters = _masters(vantage)
     for index, master in enumerate(masters):
-        # The stock integration, which owns the client, may have unloaded mid-read
+        # The entry may have unloaded mid-read
         if not rpc.usable:
             errors.extend(_not_read(vantage, masters[index:], UNLOADED))
             break
@@ -235,13 +234,9 @@ def async_register_response_service(
     """Register a response-only service, returning what each loaded entry read."""
 
     async def handler(call: ServiceCall) -> ServiceResponse:
-        # Only entries whose stock entry is loaded too, since its client is the one read
-        entries: list[VantageDiagnosticsConfigEntry] = [
-            entry
-            for entry in hass.config_entries.async_entries(DOMAIN)
-            if entry.state is ConfigEntryState.LOADED
-            and entry.runtime_data.stock_loaded(hass)
-        ]
+        entries: list[VantageDiagnosticsConfigEntry] = list(
+            hass.config_entries.async_loaded_entries(DOMAIN)
+        )
         if not entries:
             raise ServiceValidationError(
                 translation_domain=DOMAIN, translation_key="not_loaded"

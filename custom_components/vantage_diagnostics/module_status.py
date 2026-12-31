@@ -8,11 +8,12 @@ import time
 from typing import Any, override
 
 from aiovantage import Vantage
-from aiovantage.errors import ClientError
+from aiovantage.errors import ClientError, LoginFailedError, LoginRequiredError
 from aiovantage.objects import SystemObject
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
+from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers.debounce import Debouncer
 from homeassistant.helpers.event import async_call_later
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
@@ -63,6 +64,9 @@ class ModuleStatus:
     online while a confirming read is pending.
     """
 
+    login_error: ClientError | None = None
+    """The error of a login the controller refused, which only a new login fixes."""
+
     def is_online(self, module: SystemObject) -> bool | None:
         """Return whether a module responds, or None if its bus couldn't be read."""
         if (online := self.overrides.get(module.vid)) is not None:
@@ -86,22 +90,27 @@ async def read_module_status(
 
     status = ModuleStatus()
     for vid, master in enclosures.items():
-        number = (await names.info(vid)).position
-
-        # The stock integration, which owns the client, may have unloaded mid-read.
-        # Checked after the lookup, which an unload can land in, and right before the read.
-        if not rpc.usable:
-            status.failed[vid] = UNLOADED
-            continue
-
-        if number is None:
-            LOGGER.debug("Enclosure %d has no position, skipping", vid)
-            status.failed[vid] = "Enclosure position could not be read"
+        # No other enclosure can be read either once the login is refused
+        if status.login_error is not None:
+            status.failed[vid] = error_text(status.login_error)
             continue
 
         # Read each enclosure separately, so one failure doesn't hide the others
         address = None if master == vantage.master_number else master
         try:
+            number = await names.position(vid)
+
+            # The entry may have unloaded mid-read.
+            # Checked after the lookup, which an unload can land in, and right before the read.
+            if not rpc.usable:
+                status.failed[vid] = UNLOADED
+                continue
+
+            if number is None:
+                LOGGER.debug("Enclosure %d has no position, skipping", vid)
+                status.failed[vid] = "Enclosure position could not be read"
+                continue
+
             found = await rpc.run(
                 partial(
                     DiagnosticInterface.get_modules,
@@ -110,6 +119,10 @@ async def read_module_status(
                     master=address,
                 )
             )
+        except (LoginFailedError, LoginRequiredError) as err:
+            status.login_error = err
+            status.failed[vid] = error_text(err)
+            continue
         except Exception as err:  # noqa: BLE001
             # Not a ClientError, since aiovantage can also raise decode or XML errors
             LOGGER.debug("Failed to read modules in enclosure %d: %s", vid, err)
@@ -316,6 +329,11 @@ class ModuleStatusCoordinator(DataUpdateCoordinator[ModuleStatus]):
                 translation_key="module_status_failed",
                 translation_placeholders={"error": error_text(err)},
             ) from err
+
+        if status.login_error is not None:
+            raise ConfigEntryAuthFailed(
+                translation_domain=DOMAIN, translation_key="login_refused"
+            ) from status.login_error
 
         # Fail the update when no enclosure could be read at all.
         # Not when the entry was unloaded mid-read, which is no failure worth an error.

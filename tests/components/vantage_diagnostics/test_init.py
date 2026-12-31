@@ -1,10 +1,15 @@
 """Tests for setting up and unloading the Vantage Diagnostics integration."""
 
+import asyncio
 from types import SimpleNamespace
-from typing import cast
+from unittest.mock import MagicMock, patch
 
-from aiovantage import Vantage
-from aiovantage.errors import ClientConnectionError, LoginFailedError
+from aiovantage.discovery import VantageControllerDetails
+from aiovantage.errors import (
+    ClientConnectionError,
+    LoginFailedError,
+    LoginRequiredError,
+)
 from aiovantage.events import Connected, Disconnected, ObjectUpdated, Reconnected
 import pytest
 
@@ -15,13 +20,25 @@ from custom_components.vantage_diagnostics.const import (
     SERVICE_GET_SYSTEM_LOG,
     SERVICE_GET_TRIGGER_HISTORY,
 )
-from homeassistant.config_entries import ConfigEntryState
+from homeassistant.config_entries import SOURCE_REAUTH, ConfigEntryState
+from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_USERNAME
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.loader import IntegrationNotFound, async_get_integration
 from homeassistant.setup import async_setup_component
+from homeassistant.util.ssl import get_default_no_verify_context
 
-from .conftest import HOST, FakeClient, FakeEventStream, add_vantage_entry, runtime_of
+from .conftest import (
+    HOST,
+    PASSWORD,
+    SERIAL,
+    USERNAME,
+    FakeClient,
+    FakeEventStream,
+    add_vantage_entry,
+    make_entry,
+    runtime_of,
+)
 from .ha_common import MockConfigEntry
 
 
@@ -47,9 +64,12 @@ async def test_loads_without_vantage_integration(hass: HomeAssistant) -> None:
 async def test_entry_without_vantage_entry(
     hass: HomeAssistant, caplog: pytest.LogCaptureFixture
 ) -> None:
-    """Test that an entry whose stock entry is gone retries, and says why."""
+    """Test that an entry whose stock entry is gone fails, and says why."""
     entry = MockConfigEntry(
-        domain=DOMAIN, data={CONF_VANTAGE_ENTRY_ID: "missing"}, unique_id="missing"
+        domain=DOMAIN,
+        version=2,
+        data={CONF_VANTAGE_ENTRY_ID: "missing"},
+        unique_id="missing",
     )
     entry.add_to_hass(hass)
 
@@ -62,7 +82,7 @@ async def test_entry_without_vantage_entry(
 async def test_entry_whose_vantage_entry_was_deleted(
     hass: HomeAssistant, vantage_entry: MockConfigEntry
 ) -> None:
-    """Test that a deleted stock entry is an error, not a retry that never succeeds."""
+    """Test that a deleted stock entry is an error, not a retry that never succeeds, for a version 1 entry too."""
     entry = MockConfigEntry(
         domain=DOMAIN, data={CONF_VANTAGE_ENTRY_ID: vantage_entry.entry_id}
     )
@@ -75,65 +95,158 @@ async def test_entry_whose_vantage_entry_was_deleted(
     assert "delete this entry and add it again" in (entry.reason or "")
 
 
-async def test_entry_with_vantage_entry_not_loaded(
-    hass: HomeAssistant, client: FakeClient
-) -> None:
-    """Test that a stock entry still starting leaves the entry retrying."""
-    vantage_entry = add_vantage_entry(hass, client, ConfigEntryState.SETUP_IN_PROGRESS)
-    entry = MockConfigEntry(
-        domain=DOMAIN, data={CONF_VANTAGE_ENTRY_ID: vantage_entry.entry_id}
-    )
-    entry.add_to_hass(hass)
-
-    assert not await hass.config_entries.async_setup(entry.entry_id)
-
-    assert entry.state is ConfigEntryState.SETUP_RETRY
-
-
-async def test_entry_with_vantage_entry_without_client(
-    hass: HomeAssistant, client: FakeClient
-) -> None:
-    """Test that a loaded stock entry with no runtime data leaves the entry retrying."""
-    vantage_entry = add_vantage_entry(hass, client)
-    del vantage_entry.runtime_data
-    entry = MockConfigEntry(
-        domain=DOMAIN, data={CONF_VANTAGE_ENTRY_ID: vantage_entry.entry_id}
-    )
-    entry.add_to_hass(hass)
-
-    assert not await hass.config_entries.async_setup(entry.entry_id)
-
-    assert entry.state is ConfigEntryState.SETUP_RETRY
-
-
 @pytest.mark.parametrize(
-    "stream_start_error",
-    [ClientConnectionError("Refused"), LoginFailedError("Bad login")],
+    "state", [ConfigEntryState.LOADED, ConfigEntryState.SETUP_RETRY]
 )
-async def test_stream_start_failure(
+async def test_connects_with_its_own_login(
     hass: HomeAssistant,
-    config_entry: MockConfigEntry,
+    client: FakeClient,
     fake_stream: type[FakeEventStream],
+    vantage_class: MagicMock,
+    state: ConfigEntryState,
 ) -> None:
-    """Test that a stream that can't start retries setup, and closes the stream."""
+    """Test that the client and the stream use this entry's login, whatever state the stock entry is in."""
+    entry = make_entry(add_vantage_entry(hass, client, state))
+    entry.add_to_hass(hass)
+
+    assert await hass.config_entries.async_setup(entry.entry_id)
+
+    settings = {"ssl": True, "ssl_context_factory": get_default_no_verify_context}
+    vantage_class.assert_called_once_with(HOST, USERNAME, PASSWORD, **settings)
+    assert len(fake_stream.instances) == 1
+    assert fake_stream.instances[0].args == (HOST, USERNAME, PASSWORD)
+    assert fake_stream.instances[0].kwargs == settings
+
+
+@pytest.mark.usefixtures("init_integration")
+async def test_follows_only_the_states_it_needs(client: FakeClient) -> None:
+    """Test that only the states a fault report and a reprogram need are read or followed."""
+    client.masters.initialize.assert_awaited_once_with(fetch_state=False)
+    client.loads.initialize.assert_awaited_once_with()
+    client.omni_sensors.initialize.assert_awaited_once_with()
+    for controller in (client.modules, client.buttons, client.tasks):
+        controller.initialize.assert_awaited_once_with(
+            fetch_state=False, enable_state_monitoring=False
+        )
+
+
+async def test_failed_read_stops_the_others(
+    hass: HomeAssistant, config_entry: MockConfigEntry, client: FakeClient
+) -> None:
+    """Test that nothing is read once a read fails, which would connect again after the close."""
+    client.loads.initialize.side_effect = ClientConnectionError("Timeout")
     config_entry.add_to_hass(hass)
 
     assert not await hass.config_entries.async_setup(config_entry.entry_id)
 
-    assert config_entry.state is ConfigEntryState.SETUP_RETRY
-    assert "Failed to connect to the controller" in (config_entry.reason or "")
-    fake_stream.instances[0].stop.assert_called_once()
+    client.masters.initialize.assert_awaited_once()
+    client.omni_sensors.initialize.assert_not_called()
+    client.modules.initialize.assert_not_called()
 
 
-@pytest.mark.usefixtures("init_integration")
-async def test_stream_is_built_from_stock_entry(
+@pytest.mark.parametrize("fails", ["project", "stream"])
+@pytest.mark.parametrize(
+    ("error", "state", "reason"),
+    [
+        (
+            ClientConnectionError("Refused"),
+            ConfigEntryState.SETUP_RETRY,
+            "Failed to connect to the controller: Refused",
+        ),
+        (
+            ValueError("Bad XML"),
+            ConfigEntryState.SETUP_RETRY,
+            "Failed to connect to the controller: Bad XML",
+        ),
+        (
+            LoginFailedError("Bad login"),
+            ConfigEntryState.SETUP_ERROR,
+            "The controller refused the login",
+        ),
+        (
+            LoginRequiredError("Login first"),
+            ConfigEntryState.SETUP_ERROR,
+            "The controller refused the login",
+        ),
+    ],
+)
+async def test_connection_failure(
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+    client: FakeClient,
     fake_stream: type[FakeEventStream],
+    fails: str,
+    error: Exception,
+    state: ConfigEntryState,
+    reason: str,
 ) -> None:
-    """Test that the stream gets its own session with the stock entry's settings."""
-    assert len(fake_stream.instances) == 1
-    stream = fake_stream.instances[0]
-    assert stream.args == (HOST, "user", "secret")
-    assert stream.kwargs["ssl"] is True
+    """Test that a failed connection retries, a refused login asks for it again, and both close everything."""
+    if fails == "project":
+        client.masters.initialize.side_effect = error
+    else:
+        fake_stream.start_error = error
+    config_entry.add_to_hass(hass)
+
+    assert not await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+
+    assert config_entry.state is state
+    assert config_entry.reason == reason
+    client.close.assert_called_once_with()
+    fake_stream.instances[0].stop.assert_called_once()
+    reauth = any(config_entry.async_get_active_flows(hass, {SOURCE_REAUTH}))
+    assert reauth is (state is ConfigEntryState.SETUP_ERROR)
+
+
+@pytest.mark.usefixtures("controller")
+async def test_loads_with_a_replaced_login(
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+    fake_stream: type[FakeEventStream],
+    vantage_class: MagicMock,
+) -> None:
+    """Test that the entry loads once the login the controller refused is replaced."""
+    fake_stream.start_error = LoginFailedError("Bad login")
+    config_entry.add_to_hass(hass)
+    assert not await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+
+    fake_stream.start_error = None
+    (form,) = config_entry.async_get_active_flows(hass, {SOURCE_REAUTH})
+    for user_input in (
+        {CONF_HOST: HOST},
+        {CONF_USERNAME: "guest", CONF_PASSWORD: "new-password"},
+    ):
+        await hass.config_entries.flow.async_configure(form["flow_id"], user_input)  # pyright: ignore[reportUnknownMemberType] - Home Assistant's FlowManager.async_configure takes a bare dict
+    await hass.async_block_till_done()
+
+    assert state_of(config_entry) is ConfigEntryState.LOADED
+    assert vantage_class.call_args.args[:3] == (HOST, "guest", "new-password")
+    assert not any(config_entry.async_get_active_flows(hass, {SOURCE_REAUTH}))
+
+
+async def test_version_1_entry_asks_for_the_login(
+    hass: HomeAssistant, vantage_entry: MockConfigEntry, vantage_class: MagicMock
+) -> None:
+    """Test that an entry from version 1 keeps its ID and link, and connects only once signed in."""
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        version=1,
+        data={CONF_VANTAGE_ENTRY_ID: vantage_entry.entry_id},
+        unique_id=vantage_entry.entry_id,
+    )
+    entry.add_to_hass(hass)
+
+    assert not await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    assert entry.version == 2
+    assert entry.unique_id == str(SERIAL)
+    assert dict(entry.data) == {CONF_VANTAGE_ENTRY_ID: vantage_entry.entry_id}
+    assert entry.state is ConfigEntryState.SETUP_ERROR
+    assert "Enter the controller's login" in (entry.reason or "")
+    assert any(entry.async_get_active_flows(hass, {SOURCE_REAUTH}))
+    vantage_class.assert_not_called()
 
 
 async def test_subscribes_to_both_logs(
@@ -168,12 +281,14 @@ async def test_no_enhanced_log(
     assert config_entry.state is ConfigEntryState.LOADED
 
 
-async def test_unload_closes_stream(
+async def test_unload_closes_connections(
     hass: HomeAssistant,
+    client: FakeClient,
     init_integration: MockConfigEntry,
     fake_stream: type[FakeEventStream],
 ) -> None:
-    """Test that an unload closes the stream and drops the subscriptions."""
+    """Test that an unload closes the client and stream, and drops the subscriptions."""
+    client.close.assert_not_called()
     stream = fake_stream.instances[0]
     rpc = runtime_of(init_integration).rpc
 
@@ -181,68 +296,37 @@ async def test_unload_closes_stream(
 
     assert init_integration.state is ConfigEntryState.NOT_LOADED
     stream.stop.assert_called_once()
+    client.close.assert_called_once_with()
     assert stream.unsubscribe.call_count >= 2
     assert not rpc.usable
 
 
-async def test_stock_entry_reload_reloads_ours(
+async def test_stock_entry_reload_leaves_ours_loaded(
     hass: HomeAssistant,
     init_integration: MockConfigEntry,
     vantage_entry: MockConfigEntry,
-    fake_stream: type[FakeEventStream],
+    client: FakeClient,
 ) -> None:
-    """Test that the stock entry leaving the loaded state reloads this entry."""
-    first = fake_stream.instances[0]
-
+    """Test that the stock entry reloading or failing leaves this one connected."""
     vantage_entry.mock_state(hass, ConfigEntryState.NOT_LOADED)
+    vantage_entry.mock_state(hass, ConfigEntryState.SETUP_RETRY)
     await hass.async_block_till_done()
-
-    # The reload closed the stream, and finds the stock entry not loaded yet
-    first.stop.assert_called_once()
-    assert init_integration.state is ConfigEntryState.SETUP_RETRY
-
-    # Loaded again, a retry sets up
-    vantage_entry.mock_state(hass, ConfigEntryState.LOADED)
-    await hass.config_entries.async_reload(init_integration.entry_id)
-    await hass.async_block_till_done(wait_background_tasks=True)
-    assert state_of(init_integration) is ConfigEntryState.LOADED
-
-
-async def test_stock_client_replaced_reloads_ours(
-    hass: HomeAssistant,
-    init_integration: MockConfigEntry,
-    vantage_entry: MockConfigEntry,
-    fake_stream: type[FakeEventStream],
-) -> None:
-    """Test that a new stock client, seen at once as loaded, still reloads this entry."""
-    new_client = FakeClient()
-    vantage_entry.runtime_data = SimpleNamespace(client=new_client)
-    vantage_entry.mock_state(hass, ConfigEntryState.LOADED)
-    await hass.async_block_till_done(wait_background_tasks=True)
 
     assert init_integration.state is ConfigEntryState.LOADED
-    assert runtime_of(init_integration).client is cast(Vantage, new_client)
-    assert len(fake_stream.instances) == 2
-
-    # The same client in the same state is no reason to reload
-    vantage_entry.mock_state(hass, ConfigEntryState.LOADED)
-    await hass.async_block_till_done()
-    assert len(fake_stream.instances) == 2
+    client.close.assert_not_called()
 
 
-async def test_reload_scheduled_once(
+async def test_stock_entry_removed_while_loaded(
     hass: HomeAssistant,
     init_integration: MockConfigEntry,
     vantage_entry: MockConfigEntry,
-    fake_stream: type[FakeEventStream],
 ) -> None:
-    """Test that several stock state changes before the reload run it once."""
-    vantage_entry.mock_state(hass, ConfigEntryState.UNLOAD_IN_PROGRESS)
-    vantage_entry.mock_state(hass, ConfigEntryState.NOT_LOADED)
+    """Test that removing the stock entry is reported at once, since the entities lose their devices."""
+    await hass.config_entries.async_remove(vantage_entry.entry_id)
     await hass.async_block_till_done()
 
-    fake_stream.instances[0].stop.assert_called_once()
-    assert len(fake_stream.instances) == 1
+    assert init_integration.state is ConfigEntryState.SETUP_ERROR
+    assert "was removed" in (init_integration.reason or "")
 
 
 async def test_connection_events_set_availability(
@@ -263,35 +347,164 @@ async def test_connection_events_set_availability(
     assert runtime_data.connected
 
 
-async def test_names_cleared_after_reprogram(
+MODULE = "custom_components.vantage_diagnostics.setup"
+
+
+async def test_login_refused_while_reconnecting(
     hass: HomeAssistant,
     init_integration: MockConfigEntry,
-    client: FakeClient,
+    fake_stream: type[FakeEventStream],
 ) -> None:
-    """Test that looked up names are forgotten after the controller is reprogrammed."""
-    names = runtime_of(init_integration).object_names
-    assert await names.name(201) == "Enclosure 1"
-    assert 201 in names.cache
+    """Test that a login refused after a disconnect is asked for once the controller answers again."""
+    fake_stream.start_error = LoginFailedError("Bad login")
+    controller = VantageControllerDetails(HOST, supports_ssl=True, requires_auth=True)
+    with (
+        patch(f"{MODULE}.STREAM_CHECK_INTERVAL", 0),
+        patch(
+            f"{MODULE}.get_controller_details", side_effect=[None, controller]
+        ) as details,
+    ):
+        fake_stream.instances[0].emit(Disconnected())
+        await hass.async_block_till_done(wait_background_tasks=True)
 
-    # Another change is no reprogram
-    client.masters.fire(ObjectUpdated(obj=SimpleNamespace(), attrs_changed=["name"]))
-    assert 201 in names.cache
+    assert details.await_count == 2
+    assert state_of(init_integration) is ConfigEntryState.SETUP_ERROR
+    assert any(init_integration.async_get_active_flows(hass, {SOURCE_REAUTH}))
 
+
+async def test_open_login_form_is_left_alone(
+    hass: HomeAssistant,
+    init_integration: MockConfigEntry,
+    fake_stream: type[FakeEventStream],
+) -> None:
+    """Test that the entry reloads for a lost stream only once no login form is open."""
+    form = await init_integration.start_reauth_flow(hass)
+    controller = VantageControllerDetails(HOST, supports_ssl=True, requires_auth=True)
+    with (
+        patch(f"{MODULE}.STREAM_CHECK_INTERVAL", 0),
+        patch(f"{MODULE}.get_controller_details", return_value=controller) as details,
+    ):
+        fake_stream.instances[0].emit(Disconnected())
+        for _ in range(10):
+            await asyncio.sleep(0)
+        details.assert_not_called()
+        assert any(init_integration.async_get_active_flows(hass, {SOURCE_REAUTH}))
+
+        hass.config_entries.flow.async_abort(form["flow_id"])
+        await hass.async_block_till_done(wait_background_tasks=True)
+
+    details.assert_awaited_once()
+    assert len(fake_stream.instances) == 2
+
+
+async def test_reconnected_stream_is_left_alone(
+    hass: HomeAssistant,
+    init_integration: MockConfigEntry,
+    fake_stream: type[FakeEventStream],
+) -> None:
+    """Test that nothing looks for the controller once the stream has reconnected."""
+    with (
+        patch(f"{MODULE}.STREAM_CHECK_INTERVAL", 0),
+        patch(f"{MODULE}.get_controller_details") as details,
+    ):
+        fake_stream.instances[0].emit(Disconnected())
+        fake_stream.instances[0].emit(Reconnected())
+        await hass.async_block_till_done(wait_background_tasks=True)
+
+    details.assert_not_called()
+    assert len(fake_stream.instances) == 1
+
+
+async def reprogram(hass: HomeAssistant, client: FakeClient) -> list[float]:
+    """Announce a reprogram, and return the waits before the project was read again."""
     sleeps: list[float] = []
 
     async def no_sleep(delay: float) -> None:
-        sleeps.append(delay)
-
-    from unittest.mock import patch  # noqa: PLC0415
+        # The test harness itself yields with no delay
+        if delay:
+            sleeps.append(delay)
 
     with patch("custom_components.vantage_diagnostics.setup.asyncio.sleep", no_sleep):
         client.masters.fire(
             ObjectUpdated(obj=SimpleNamespace(), attrs_changed=["m_time"])
         )
         await hass.async_block_till_done(wait_background_tasks=True)
+    return sleeps
 
-    assert sleeps
+
+async def test_project_read_again_after_reprogram(
+    hass: HomeAssistant,
+    init_integration: MockConfigEntry,
+    client: FakeClient,
+) -> None:
+    """Test that a reprogram reads the project again, then forgets the looked up names."""
+    names = runtime_of(init_integration).object_names
+    assert await names.name(201) == "Enclosure 1"
+    assert 201 in names.cache
+
+    # Another change is no reprogram
+    client.masters.fire(ObjectUpdated(obj=SimpleNamespace(), attrs_changed=["name"]))
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert 201 in names.cache
+    assert client.masters.initialize.await_count == 1
+
+    assert await reprogram(hass, client) == [30]
+
+    assert client.masters.initialize.await_count == 2
+    assert client.loads.initialize.await_count == 2
     assert 201 not in names.cache
+    assert init_integration.state is ConfigEntryState.LOADED
+
+
+@pytest.mark.parametrize(
+    "error", [ClientConnectionError("Lost"), ValueError("Bad XML")]
+)
+async def test_failed_read_after_reprogram_reloads(
+    hass: HomeAssistant,
+    init_integration: MockConfigEntry,
+    client: FakeClient,
+    caplog: pytest.LogCaptureFixture,
+    error: Exception,
+) -> None:
+    """Test that a project that can't be read after a reprogram reloads the entry, rather than staying out of date."""
+    client.masters.initialize.side_effect = [error, None]
+
+    await reprogram(hass, client)
+
+    assert f"reloading: {error}" in caplog.text
+    client.close.assert_called_once_with()
+    assert client.masters.initialize.await_count == 3
+    assert init_integration.state is ConfigEntryState.LOADED
+
+
+async def test_unload_while_reading_after_reprogram(
+    hass: HomeAssistant,
+    init_integration: MockConfigEntry,
+    client: FakeClient,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Test that an unload during the read after a reprogram doesn't load the entry again."""
+    stuck = asyncio.Event()
+
+    async def wait(**_: bool) -> None:
+        await stuck.wait()
+
+    client.masters.initialize.side_effect = wait
+    with (
+        patch("custom_components.vantage_diagnostics.setup.REPROGRAM_DELAY", 0),
+        patch("custom_components.vantage_diagnostics.rpc.SHUTDOWN_TIMEOUT", 0),
+    ):
+        client.masters.fire(
+            ObjectUpdated(obj=SimpleNamespace(), attrs_changed=["m_time"])
+        )
+        for _ in range(5):
+            await asyncio.sleep(0)
+        assert client.masters.initialize.await_count == 2
+        assert await hass.config_entries.async_unload(init_integration.entry_id)
+        await hass.async_block_till_done(wait_background_tasks=True)
+
+    assert init_integration.state is ConfigEntryState.NOT_LOADED
+    assert "reloading" not in caplog.text
 
 
 @pytest.mark.parametrize(
@@ -315,19 +528,3 @@ async def test_services_without_any_entry(
 
     assert err.value.translation_key == "not_loaded"
     assert err.value.translation_domain == DOMAIN
-
-
-async def test_service_while_stock_entry_unloaded(
-    hass: HomeAssistant,
-    init_integration: MockConfigEntry,
-    vantage_entry: MockConfigEntry,
-) -> None:
-    """Test that a service refuses once the stock entry no longer holds the client."""
-    # Between the stock unload and our reload
-    vantage_entry.mock_state(hass, ConfigEntryState.NOT_LOADED)
-
-    with pytest.raises(ServiceValidationError) as err:
-        await hass.services.async_call(
-            DOMAIN, SERVICE_GET_SYSTEM_LOG, blocking=True, return_response=True
-        )
-    assert err.value.translation_key == "not_loaded"
