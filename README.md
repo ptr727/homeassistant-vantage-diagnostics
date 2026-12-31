@@ -33,6 +33,7 @@ Releases ship on demand.
 **Version 0.2**:
 
 - **Breaking**: the events have new names, which start with `vantage_diagnostics_`. Update each automation that listens for one, and re-import the **Vantage module fault** blueprint.
+- The blueprint's fault notification lists every load that was on. Re-import it to get this, even if you did so for an earlier 0.2 release.
 - **Breaking**: Home Assistant 2026.11 is the minimum version.
 - Added a diagnostics download for bug reports.
 - Adding the integration without the Vantage InFusion one says to set that one up first.
@@ -84,7 +85,7 @@ This repository also holds automation blueprints that use them, described under 
 
 Use it to:
 
-- Get a notification when a module's breaker trips, naming the line feed the controller reports lost and, on an SDM-12, the loads on it.
+- Get a notification when a module's breaker trips, naming the line feed the controller reports lost and the loads that were on.
 - Find out which keypad button, timer or sensor started a task, and when.
 - Watch for warnings and errors the controller logs, without opening Design Center.
 - Keep a record of each module's hardware, firmware and bus errors.

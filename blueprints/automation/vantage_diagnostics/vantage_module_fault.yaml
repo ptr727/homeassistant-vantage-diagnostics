@@ -214,14 +214,17 @@ variables:
     {% if kind == 'fault' %}
       {% set at = (report.time | as_datetime | as_local).strftime('%H:%M') %}
       {% if report.line_feed_name %}
-        {% set lost = report.loads | selectattr('on_missing_line') | list %}
-        {{ report.module_name }} lost {{ report.line_feed_name }} at {{ at }}.
-        {%- if lost %} Loads on it: {% for load in lost %}{{ load.name }} ({{ level(load) }}){{ ', ' if not loop.last else '.' }}{% endfor %}{% endif %}
-      {% elif report.signal == 'offline' %}
+        {{ report.module_name }} lost {{ report.line_feed_name }} at {{ at }}. If its breaker tripped, any other lines on it lost power too.
+      {%- elif report.signal == 'offline' %}
         {{ report.module_name }} dropped off its bus at {{ at }}.
-      {% else %}
+      {%- else %}
         {{ report.module_name }} raised a fault at {{ at }}.
-      {% endif %}
+      {%- endif %}
+      {#- The controller names one line, but others may share its breaker, so list the whole module #}
+      {%- set on = report.loads | rejectattr('level', 'eq', 0) | list %}
+      {%- if on %} Loads that were on: {% for load in on %}{{ load.name }} ({{ level(load) }}{% if load.on_missing_line and report.line_feed_name %}, on {{ report.line_feed_name }}{% endif %}){{ ', ' if not loop.last else '.' }}{% endfor %}
+      {%- elif report.loads %} None of its loads were on.
+      {%- endif %}
     {% elif kind == 'recovered' %}
       {{ report.module_name }} is back on its bus after {{ duration(report.outage) }}.
     {% elif kind in ['out_of_range', 'in_range'] %}
