@@ -4,7 +4,11 @@ import asyncio
 from collections.abc import Awaitable, Callable
 from typing import Any
 
-from aiovantage.errors import ClientConnectionError
+from aiovantage.errors import (
+    ClientConnectionError,
+    LoginFailedError,
+    LoginRequiredError,
+)
 
 from .const import LOGGER, UNLOADED
 
@@ -21,8 +25,9 @@ class SharedRpc:
     The shutdown alone cancels one, just before the connection closes.
     """
 
-    def __init__(self) -> None:
+    def __init__(self, close_connection: Callable[[], None]) -> None:
         """Initialize the runner."""
+        self._close_connection = close_connection
         self._tasks: set[asyncio.Future[Any]] = set()
         self._closed = False
 
@@ -54,7 +59,13 @@ class SharedRpc:
         # Checked in the task rather than in run(), since the task's first step comes later and the shutdown may have started by then
         if not self.usable:
             raise ClientConnectionError(UNLOADED)
-        return await request()
+        try:
+            return await request()
+        except LoginFailedError, LoginRequiredError:
+            # The aiovantage library leaves the connection open, and only logs in on a new one.
+            # The next request would go out without a login, and fail with another error.
+            self._close_connection()
+            raise
 
     def _done(self, task: asyncio.Future[Any]) -> None:
         self._tasks.discard(task)

@@ -111,7 +111,7 @@ async def async_start_entry(
     stream = EventStream(
         host, *login, ssl=ssl, ssl_context_factory=get_default_no_verify_context
     )
-    rpc = SharedRpc()
+    rpc = SharedRpc(client.config_client.close)
     names = ObjectNames(hass, entry, client, rpc)
 
     async def shutdown() -> None:

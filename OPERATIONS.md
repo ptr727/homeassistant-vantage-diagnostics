@@ -110,6 +110,7 @@ Besides its client it owns a second event stream for the trigger and system log 
 - `config_flow.py`: discovery, sign-in, reauthentication and reconfiguration.
   It finds the stock entry by the controller's serial number, which the stock integration puts on its device.
 - `rpc.py`: runs each request made after setup in a shielded task, so a cancelled caller never leaves a reply unread.
+  It closes the config connection when the controller refuses the login, since `aiovantage` would send the next request on it without one.
   An unload waits for the requests already sent, and cancels those still running at its timeout, just before the connection closes.
 - `names.py`: resolves object names, from the loaded project or by request.
 - `triggers.py`, `system_log.py`, `ordered.py`: fire the `vantage_diagnostics_trigger` and `vantage_diagnostics_system_log` events in arrival order.
