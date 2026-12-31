@@ -326,6 +326,22 @@ async def test_login_refused_while_running(
 
 
 @pytest.mark.usefixtures("entity_registry_enabled_by_default")
+async def test_login_refused_during_enclosure_lookup(
+    hass: HomeAssistant, init_integration: MockConfigEntry, enclosure_lookup: AsyncMock
+) -> None:
+    """Test that a login refused before the bus read, while looking up an enclosure, asks for it again."""
+    runtime_data = runtime_of(init_integration)
+    runtime_data.object_names.clear()
+    enclosure_lookup.side_effect = LoginFailedError("Invalid username or password")
+
+    await runtime_data.module_status.async_refresh()
+    await hass.async_block_till_done()
+
+    assert state_of(hass) == STATE_UNAVAILABLE
+    assert any(init_integration.async_get_active_flows(hass, {SOURCE_REAUTH}))
+
+
+@pytest.mark.usefixtures("entity_registry_enabled_by_default")
 async def test_module_deleted_from_the_project(
     hass: HomeAssistant,
     init_integration: MockConfigEntry,

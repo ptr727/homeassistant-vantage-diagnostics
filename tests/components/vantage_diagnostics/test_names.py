@@ -5,7 +5,7 @@ from types import SimpleNamespace
 from typing import Any
 from unittest.mock import AsyncMock
 
-from aiovantage.errors import ClientConnectionError
+from aiovantage.errors import ClientConnectionError, LoginFailedError
 import pytest
 
 from homeassistant.core import HomeAssistant
@@ -56,12 +56,15 @@ async def test_clear_during_lookup(
     assert enclosure_lookup.await_count == 2
 
 
+@pytest.mark.parametrize(
+    "error", [ClientConnectionError("Refused"), LoginFailedError("Bad login")]
+)
 async def test_failed_lookup_names_by_vid_and_is_not_cached(
-    init_integration: MockConfigEntry, enclosure_lookup: AsyncMock
+    init_integration: MockConfigEntry, enclosure_lookup: AsyncMock, error: Exception
 ) -> None:
     """Test that a failed lookup falls back to the VID, and tries again next time."""
     names = runtime_of(init_integration).object_names
-    enclosure_lookup.side_effect = ClientConnectionError("Refused")
+    enclosure_lookup.side_effect = error
 
     assert await names.name(70) == "VID 70"
     await asyncio.sleep(0)

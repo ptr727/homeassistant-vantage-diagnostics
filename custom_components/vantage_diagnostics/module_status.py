@@ -95,22 +95,22 @@ async def read_module_status(
             status.failed[vid] = error_text(status.login_error)
             continue
 
-        number = (await names.info(vid)).position
-
-        # The entry may have unloaded mid-read.
-        # Checked after the lookup, which an unload can land in, and right before the read.
-        if not rpc.usable:
-            status.failed[vid] = UNLOADED
-            continue
-
-        if number is None:
-            LOGGER.debug("Enclosure %d has no position, skipping", vid)
-            status.failed[vid] = "Enclosure position could not be read"
-            continue
-
         # Read each enclosure separately, so one failure doesn't hide the others
         address = None if master == vantage.master_number else master
         try:
+            number = await names.position(vid)
+
+            # The entry may have unloaded mid-read.
+            # Checked after the lookup, which an unload can land in, and right before the read.
+            if not rpc.usable:
+                status.failed[vid] = UNLOADED
+                continue
+
+            if number is None:
+                LOGGER.debug("Enclosure %d has no position, skipping", vid)
+                status.failed[vid] = "Enclosure position could not be read"
+                continue
+
             found = await rpc.run(
                 partial(
                     DiagnosticInterface.get_modules,
