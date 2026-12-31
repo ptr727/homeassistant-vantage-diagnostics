@@ -4,7 +4,7 @@ Home Assistant integration adding controller diagnostics to the Vantage InFusion
 
 **This integration requires the [Vantage InFusion][vantage-integration-link] integration by loopj to be installed and set up first.**
 It adds diagnostics alongside that integration and does not replace it.
-It reuses the stock integration's configuration and opens one extra connection of its own for the trigger and system log events.
+It signs in to the controller by itself, so you enter the controller's login for each of the two integrations.
 It installs through the Home Assistant Marketplace.
 
 <!-- ha-marketplace:exclude-start -->
@@ -32,6 +32,7 @@ Releases ship on demand.
 
 **Version 0.2**:
 
+- **Breaking**: this integration signs in to the controller by itself. After updating, Home Assistant asks for the controller's host and login. It records nothing until you enter them.
 - **Breaking**: the events have new names, which start with `vantage_diagnostics_`. Update each automation that listens for one, and re-import the **Vantage module fault** blueprint.
 - The blueprint's fault notification lists every load that was on. Re-import it to get this, even if you did so for an earlier 0.2 release.
 - **Breaking**: Home Assistant 2026.11 is the minimum version.
@@ -69,11 +70,11 @@ See [Release History][history] for complete release notes and older versions.
 ## Overview
 
 This integration adds controller diagnostics to a Home Assistant instance that already runs the stock Vantage InFusion integration.
-The stock integration must be installed and loaded first, and the setup flow aborts until it is.
-This integration has no connection settings of its own and takes the host and credentials from the stock integration.
-It declares no `requirements`, so it runs on the `aiovantage` version the stock integration installs.
+The stock integration must be installed and have the controller set up first, since the entities here join the devices it creates.
+This integration has a login and connections of its own, and never reads the stock integration's.
+It uses the same `aiovantage` library, and accepts the version the stock integration installs.
 The controller's diagnostic protocol, which `aiovantage` does not cover, is part of this integration, in `custom_components/vantage_diagnostics/aiovantage_diag/`.
-If the stock integration is reloaded, this integration reloads with it.
+It keeps working while the stock integration reloads or fails to load.
 
 It adds the following, each described in its own section below:
 
@@ -93,8 +94,9 @@ Use it to:
 ## Requirements
 
 - Home Assistant 2026.11 or later.
-- The [Vantage InFusion][vantage-integration-link] integration by loopj, set up and loaded. This integration is tested with its version 0.16.0.
-- A Vantage InFusion controller that the stock integration connects to. The trigger and system log events also need controller firmware with the enhanced log.
+- The [Vantage InFusion][vantage-integration-link] integration by loopj, with your controller set up in it. This integration is tested with its version 0.16.0.
+- The host and login of that Vantage InFusion controller. The login can be the one the stock integration uses.
+- For the trigger and system log events, controller firmware with the enhanced log.
 
 Every module in the controller's project gets the module entities, whatever its model.
 Matching loads to a line feed is known for the SDM-12 only, as [Known Limitations](#known-limitations) says.
@@ -110,7 +112,7 @@ The Marketplace is built into Home Assistant 2026.11 or later, where it replaced
 1. Open this repository in the Marketplace with the button below. Or open **Settings -> Marketplace**, select **Add from link**, and enter `https://github.com/ptr727/homeassistant-vantage-diagnostics`.
    The Marketplace asks you to connect a GitHub account first if you have not.
 1. Install **Vantage Diagnostics** and restart Home Assistant.
-1. Open **Settings -> Devices & services -> Add Integration** and add **Vantage Diagnostics**.
+1. Open **Settings -> Devices & services** and add **Vantage Diagnostics**, as [Configuration](#configuration) describes.
 
 [![Open this repository in the Marketplace][marketplace-shield]][marketplace-link]
 
@@ -118,10 +120,25 @@ The Marketplace is built into Home Assistant 2026.11 or later, where it replaced
 
 ## Configuration
 
-After you install it and restart Home Assistant, add **Vantage Diagnostics** under **Settings -> Devices & services -> Add Integration**.
-It has no configuration of its own.
-It takes the connection settings of the stock Vantage InFusion integration, which must be set up and loaded before you add this one.
-With several stock entries loaded, the setup flow asks which controller to add diagnostics to.
+After you install it and restart Home Assistant, open **Settings -> Devices & services**.
+Home Assistant discovers a controller on your network, so **Vantage Diagnostics** may already show there to add.
+Otherwise select **Add Integration**, then **Vantage Diagnostics**.
+Setup asks for these:
+
+| Field | What to enter |
+| --- | --- |
+| **Host** | The controller's IP address or host name. A discovered controller skips this |
+| **Username** | A user in your Vantage project |
+| **Password** | That user's password. A controller that needs no login skips both |
+
+Use the same login as for the Vantage InFusion integration.
+Home Assistant keeps each integration's login separate, so this one can't take it from there.
+
+Setup finds the controller's device in the Vantage InFusion integration by its serial number, and stops if there is none.
+Add each further controller system the same way.
+
+To change the host or the login later, open the entry's menu and select **Reconfigure**.
+If the controller refuses the login, Home Assistant asks for it again.
 
 ## Events
 
@@ -206,7 +223,7 @@ The `get_fault_report` service returns the report as it stands now.
 | `temperature` | The module's temperature at the fault, in degrees Celsius, null where the sensor is not reporting |
 | `lines` | Each line feed's number, letter, name, and last `power` and `current` reading, null where the sensor is not reporting |
 | `loads` | Each load on the module, with its VID, name, `channel`, `line_feed` and last `level`. `last_on` and `last_off` are the UTC times it last turned on and off since the entry last loaded. `on_missing_line` marks the loads on the missing line feed |
-| `timeline` | The controller's triggers and the module's load level changes from 30 minutes before the fault to 2 seconds after it, oldest first. Each row has its UTC `time`, its offset `t` in seconds from the fault, and its `kind`, `trigger` or `load`. At most the 60 rows nearest the fault are kept. Null until the trigger history is read. A restart or reload that cancels the read leaves it null until the entry loads again, which reads it then and fires the event. A read that fails instead, as when the stock entry unloads, fires the event with the failures in `timeline_errors`. Its `timeline` then holds only what could be read, such as the module's load changes. An unexpected error while building the timeline leaves it empty instead, with that error's `master` null |
+| `timeline` | The controller's triggers and the module's load level changes from 30 minutes before the fault to 2 seconds after it, oldest first. Each row has its UTC `time`, its offset `t` in seconds from the fault, and its `kind`, `trigger` or `load`. At most the 60 rows nearest the fault are kept. Null until the trigger history is read. A restart or reload that cancels the read leaves it null until the entry loads again, which reads it then and fires the event. A read that fails instead, as when the controller stops answering, fires the event with the failures in `timeline_errors`. Its `timeline` then holds only what could be read, such as the module's load changes. An unexpected error while building the timeline leaves it empty instead, with that error's `master` null |
 | `timeline_errors` | What could not be read for the timeline, each with its `host`, `master` and `error`. `master` is null for a failure that was not a master's. Empty when every master's history was read and the timeline was built without error. Null while `timeline` is null |
 | `side_effects` | The range triggers attributed to the fault |
 
@@ -218,7 +235,7 @@ The integration knows the SDM-12, where each line feed powers three consecutive 
 A module of another model lists its loads by channel, with a null `line_feed`.
 The timeline reads the controller's whole trigger history once per fault, and takes the controller's clock to be in Home Assistant's time zone.
 A load change shows only if it happened while the entry was loaded.
-The entry reloads whenever the stock entry does, which also clears what it saw of the loads.
+A reload of the entry also clears what it saw of the loads.
 
 When a module loses power, each of its range-monitored sensors raises an out-of-range trigger, 6 to 36 seconds after the fault starts.
 So each `out_of_range` and `in_range` `vantage_diagnostics_trigger` carries `side_effect`.
@@ -267,7 +284,7 @@ Re-enabling a disabled entity reloads the entry about 30 seconds later, which re
 | **Bus errors** | Each module | How many times the module lost and regained the bus. The controller only raises this count, so the sensor has the `total_increasing` state class |
 | **Last fault** | Each module | When the module last faulted, unknown until it first does. Its attributes summarize the fault: `signal`, `line_feed`, `line_feed_name`, `recovered`, `outage`, and the count of `side_effects`. The full report is too big for attributes, so it is in the event and the service |
 | **Event stream** | The controller | Whether this integration's own event stream is connected |
-| **Host** | The controller | The host both integrations connect to, as configured in the stock entry, a host name or an address |
+| **Host** | The controller | The host this integration connects to, as you entered it or as it was discovered, a host name or an address |
 | **IP address** | The controller | The address this integration's event stream connects to, read from its socket rather than looked up. It replaces the IP address sensor the stock integration removed. It keeps the last address while the stream is down |
 
 The module entities read the enclosure buses every 60 seconds, and only while at least one of them is enabled.
@@ -279,9 +296,10 @@ While its enclosure can't be read, that sensor is unknown.
 The hardware model, hardware revision, firmware version and bus error sensors keep their last values in both cases.
 A restart or reload clears those values, so they are unknown until the module is next read.
 All of these go unavailable while the event stream is down, or when no enclosure at all can be read.
+A module deleted from the Vantage project goes unavailable at the next read.
 The **Last fault** sensor reads the stored report instead, so it stays available then.
 
-The event stream is a second Host Command session, apart from the stock integration's, and the trigger and system log events arrive on it.
+The event stream is a Host Command session that carries the trigger and system log events.
 Its sensor turns off when the stream drops after setup.
 If the stream can't connect at setup, the entry retries and every entity stays unavailable.
 So an automation that alerts on it watches for both off and unavailable.
@@ -290,7 +308,7 @@ So an automation that alerts on it watches for both off and unavailable.
 
 Each service is response-only, so call it from an automation or script with a `response_variable`, or from **Settings -> Tools -> Actions**.
 Each but the fault report service reads every loaded controller, and on a project with several masters it reads each master in turn.
-Every entry carries the `host` of the controller this integration connects to, which tells entries from different stock entries apart.
+Every entry carries the `host` of the controller this integration connects to, which tells the controllers apart.
 A trigger history or system log entry names the master it was read from in `master`.
 The response holds what was read and an `errors` list naming each master or enclosure that could not be read.
 The fault report service's `errors` is always empty.
@@ -351,7 +369,8 @@ sequence:
 
 ## Known Limitations
 
-- It stops working whenever the stock integration does. That one is a separate project, so a Home Assistant release that breaks it breaks this one too.
+- It needs the devices the stock integration creates, so it can't be used without that integration.
+- It opens connections of its own, on top of the stock integration's.
 - Controller firmware without the enhanced log sends no trigger or system log events. The entities and services still work there.
 - Triggers and log entries that happen while the event stream is down fire no events later. The `get_trigger_history` and `get_system_log` services still return them, while the controller holds them.
 - Which loads a line feed powers is known for the SDM-12 only. A fault report for another module lists its loads without their line feed.
@@ -362,11 +381,13 @@ sequence:
 
 | What you see | What to do |
 | --- | --- |
-| Adding it says to set up the Vantage InFusion integration first | Set up that integration and wait until it shows as loaded, then add this one again |
-| The entry says to install or update the Vantage InFusion integration | That integration is missing or too old. Install or update it, then restart Home Assistant |
+| Adding it says to set up the controller in the Vantage InFusion integration first | Add that controller to the Vantage InFusion integration and wait until it shows as loaded, then add this one again |
+| The entry asks for the login after an update to 0.2 | Earlier versions took it from the Vantage InFusion integration. Enter the controller's host and login once |
+| The entry says the controller refused the login | The user or its password changed in your Vantage project. Select **Reconfigure** on the entry and enter the new login |
+| It says this is a different controller | The host you entered belongs to another controller than the entry was set up for. Enter that controller's host |
 | The entry says the Vantage InFusion entry was removed | Delete this entry, then add it again to attach it to the new one |
-| Every entity is unavailable, the **Event stream** sensor included | The entry could not set up, and its line under **Settings -> Devices & services** says why. It retries by itself when the Vantage InFusion integration is not loaded or the controller does not answer. The rows above cover the other reasons |
-| Only the module entities are unavailable | Check the **Event stream** sensor. While it is off the controller is unreachable, and it reconnects by itself. While it is on, no enclosure could be read, and the Home Assistant log names the error |
+| Every entity is unavailable, the **Event stream** sensor included | The entry could not set up, and its line under **Settings -> Devices & services** says why. It retries by itself when the controller does not answer. The rows above cover the other reasons |
+| Only the module entities are unavailable | Check the **Event stream** sensor. While it is off the controller is unreachable, and it reconnects by itself. If the controller refuses the login when it comes back, Home Assistant asks for a new one within a few minutes. While it is on, no enclosure could be read, and the Home Assistant log names the error |
 | No trigger or system log events fire | The controller's firmware may lack the enhanced log. The diagnostics file shows this as `enhanced_log: false` |
 | A name reads `VID` and a number | The object has no name, or the controller did not answer when it was asked. A name that could not be read is asked for again the next time it is needed |
 | An automation stopped firing after an update to 0.2 | The events have new names, listed in the [Release History][history]. Re-import the blueprint if you use it |

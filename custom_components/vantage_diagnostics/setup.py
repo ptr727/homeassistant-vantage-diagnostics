@@ -1,29 +1,33 @@
-"""Setup of the services and of a config entry, which needs aiovantage installed."""
+"""Setup of the services and of a config entry."""
 
 import asyncio
-from functools import partial
-from typing import Any
 
 from aiovantage import Vantage
 from aiovantage.command_client import EventStream
-from aiovantage.errors import ClientError
+from aiovantage.discovery import get_controller_details
+from aiovantage.errors import LoginFailedError, LoginRequiredError
 from aiovantage.events import Connected, Disconnected, ObjectUpdated, Reconnected
 from aiovantage.objects import Master
 
-from homeassistant.config_entries import ConfigEntry
+from homeassistant.config_entries import (
+    SIGNAL_CONFIG_ENTRY_CHANGED,
+    ConfigEntry,
+    ConfigEntryChange,
+)
 from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_SSL, CONF_USERNAME
 from homeassistant.core import HomeAssistant, callback
-from homeassistant.exceptions import ConfigEntryError, ConfigEntryNotReady
-from homeassistant.helpers.dispatcher import async_dispatcher_send
+from homeassistant.exceptions import (
+    ConfigEntryAuthFailed,
+    ConfigEntryError,
+    ConfigEntryNotReady,
+)
+from homeassistant.helpers.dispatcher import (
+    async_dispatcher_connect,
+    async_dispatcher_send,
+)
 from homeassistant.util.ssl import get_default_no_verify_context
 
-from .config_entry import (
-    VantageDiagnosticsConfigEntry,
-    VantageDiagnosticsData,
-    close_released_connection,
-    stock_client_usable,
-    stock_entry_loaded,
-)
+from .config_entry import VantageDiagnosticsConfigEntry, VantageDiagnosticsData
 from .const import CONF_VANTAGE_ENTRY_ID, DOMAIN, LOGGER, PLATFORMS, VANTAGE_DOMAIN
 from .diagnostic_services import async_register_diagnostic_services
 from .fault_report import FaultTracker
@@ -36,9 +40,12 @@ from .rpc import SharedRpc
 from .system_log import async_setup_system_log
 from .triggers import async_setup_triggers
 
-# The stock integration refreshes its objects 30 s after a reprogram.
-# Forget the names looked up here shortly after, once that refresh is done.
-NAMES_CLEAR_DELAY = 35
+# A controller announces the start of a reprogram but not its end.
+# Wait as long as the stock integration does before reading the project again.
+REPROGRAM_DELAY = 30
+
+# How often to look for the controller while the event stream is down
+STREAM_CHECK_INTERVAL = 300
 
 
 @callback
@@ -49,89 +56,95 @@ def async_register_services(hass: HomeAssistant) -> None:
     async_register_fault_report_service(hass)
 
 
-def _stock_client(
-    hass: HomeAssistant, entry: VantageDiagnosticsConfigEntry
-) -> tuple[ConfigEntry[Any], Vantage]:
-    """Return the stock entry and the client it holds, once it is loaded."""
-    vantage_entry = hass.config_entries.async_get_entry(
-        entry.data[CONF_VANTAGE_ENTRY_ID]
-    )
+async def _load_project(client: Vantage) -> None:
+    """Read the parts of the project this integration needs, and follow the states it uses."""
+    # One at a time, since a failure in client.initialize() leaves its other reads running, and those open the connection again once it is closed
 
-    # Gone for good, so retrying would never succeed
-    if vantage_entry is None or vantage_entry.domain != VANTAGE_DOMAIN:
-        raise ConfigEntryError(
-            translation_domain=DOMAIN, translation_key="vantage_entry_removed"
-        )
+    # The masters announce a reprogram
+    await client.masters.initialize(fetch_state=False)
 
-    # Exists, so it may yet load
-    if not stock_entry_loaded(vantage_entry):
-        raise ConfigEntryNotReady(
-            translation_domain=DOMAIN, translation_key="vantage_not_loaded"
-        )
+    # A fault report holds the levels of the loads and sensors
+    await client.loads.initialize()
+    await client.omni_sensors.initialize()
 
-    return vantage_entry, vantage_entry.runtime_data.client
+    # The modules, and the usual sources of a trigger.
+    # Any other object is looked up when it is named.
+    for controller in (
+        client.modules,
+        client.stations,
+        client.buttons,
+        client.dry_contacts,
+        client.light_sensors,
+        client.temperatures,
+        client.anemo_sensors,
+        client.tasks,
+    ):
+        await controller.initialize(fetch_state=False, enable_state_monitoring=False)
 
 
 async def async_start_entry(
     hass: HomeAssistant, entry: VantageDiagnosticsConfigEntry
 ) -> None:
-    """Start following the stock entry, and set up the platforms."""
-    vantage_entry, client = _stock_client(hass, entry)
+    """Connect to the controller, and set up the platforms."""
+    # The entities sit on the stock entry's devices, so without it retrying would never succeed
+    vantage_entry_id: str = entry.data[CONF_VANTAGE_ENTRY_ID]
+    vantage_entry = hass.config_entries.async_get_entry(vantage_entry_id)
+    if vantage_entry is None or vantage_entry.domain != VANTAGE_DOMAIN:
+        raise ConfigEntryError(
+            translation_domain=DOMAIN, translation_key="vantage_entry_removed"
+        )
 
-    # An event stream of our own, since the stock client's would raise on the trigger and system log lines these subscriptions turn on
+    # An entry from version 1 has none, while a controller without a login has an empty one
+    if CONF_USERNAME not in entry.data:
+        raise ConfigEntryAuthFailed(
+            translation_domain=DOMAIN, translation_key="login_missing"
+        )
+
+    host = entry.data[CONF_HOST]
+    login = (entry.data[CONF_USERNAME], entry.data[CONF_PASSWORD])
+    ssl = entry.data[CONF_SSL]
+    client = Vantage(
+        host, *login, ssl=ssl, ssl_context_factory=get_default_no_verify_context
+    )
+    # A stream apart from the client's, whose state handlers raise on the trigger and system log lines these subscriptions turn on
     stream = EventStream(
-        vantage_entry.data[CONF_HOST],
-        vantage_entry.data.get(CONF_USERNAME),
-        vantage_entry.data.get(CONF_PASSWORD),
-        ssl=vantage_entry.data.get(CONF_SSL, True),
-        ssl_context_factory=get_default_no_verify_context,
+        host, *login, ssl=ssl, ssl_context_factory=get_default_no_verify_context
     )
-    # Bound to the stock entry and client found here rather than to this entry's runtime data.
-    # That data is gone after an unload, or holds a newer client once a later setup replaces it.
-    rpc = SharedRpc(
-        partial(stock_client_usable, hass, vantage_entry.entry_id, client),
-        partial(close_released_connection, hass, vantage_entry.entry_id, client),
-    )
+    rpc = SharedRpc()
     names = ObjectNames(hass, entry, client, rpc)
+
+    async def shutdown() -> None:
+        await rpc.async_shutdown()
+        client.close()
 
     # Home Assistant runs the unload callbacks last in, first out, and also does so if setup fails.
     # It starts each one without waiting for the one before, then waits for them all together.
-    # The requests' shutdown is registered last, so it refuses new requests before anything else stops.
+    # The shutdown is registered after the stream and the coordinator, so it refuses new requests before those stop.
     entry.async_on_unload(stream.stop)
     module_status = ModuleStatusCoordinator(hass, entry, client, names, rpc)
-    entry.async_on_unload(rpc.async_shutdown)
+    entry.async_on_unload(shutdown)
     fault_tracker = FaultTracker(hass, entry, client, module_status)
     await fault_tracker.async_load()
     entry.runtime_data = VantageDiagnosticsData(
         client=client,
         stream=stream,
         entry_id=entry.entry_id,
-        vantage_entry_id=vantage_entry.entry_id,
+        vantage_entry_id=vantage_entry_id,
         object_names=names,
         rpc=rpc,
         module_status=module_status,
         fault_tracker=fault_tracker,
     )
 
-    # Reload when the stock entry reloads, since its client is replaced and closed
-    reload_scheduled = False
-
-    @callback
-    def on_stock_state_change() -> None:
-        nonlocal reload_scheduled
-        if stock_entry_loaded(vantage_entry, client):
-            return
-
-        if not reload_scheduled:
-            reload_scheduled = True
-            LOGGER.debug("The Vantage entry changed, reloading")
-            hass.config_entries.async_schedule_reload(entry.entry_id)
-
-    entry.async_on_unload(vantage_entry.async_on_state_change(on_stock_state_change))
-
     try:
+        await _load_project(client)
         connection = await stream.start()
-    except ClientError as err:
+    except (LoginFailedError, LoginRequiredError) as err:
+        raise ConfigEntryAuthFailed(
+            translation_domain=DOMAIN, translation_key="login_refused"
+        ) from err
+    except Exception as err:
+        # Any error, since aiovantage can also raise decode or XML errors, which a later read may not hit
         raise ConfigEntryNotReady(
             translation_domain=DOMAIN,
             translation_key="connection_failed",
@@ -152,10 +165,32 @@ async def async_start_entry(
             "events will fire"
         )
 
+    # The stream reconnects by itself, but gives up without an event once the controller refuses its login.
+    # A controller that answers while the stream stays down needs a new setup, which asks for the login or says what is wrong.
+    async def watch_stream() -> None:
+        while True:
+            await asyncio.sleep(STREAM_CHECK_INTERVAL)
+            if await get_controller_details(
+                host, ssl_context_factory=get_default_no_verify_context
+            ):
+                LOGGER.info("The event stream has not reconnected, reloading")
+                hass.config_entries.async_schedule_reload(entry.entry_id)
+                return
+
+    watcher: asyncio.Task[None] | None = None
+
     # Mark the module entities unavailable while the event stream is down
     def on_connection_changed(event: object) -> None:
+        nonlocal watcher
         connected = not isinstance(event, Disconnected)
         entry.runtime_data.connected = connected
+        if watcher is not None:
+            watcher.cancel()
+            watcher = None
+        if not connected:
+            watcher = entry.async_create_background_task(
+                hass, watch_stream(), "vantage_watch_stream"
+            )
         # The stream reopens the same connection, perhaps to a new address after a DHCP or DNS change
         if connected:
             entry.runtime_data.ip_address = peer_address(connection)
@@ -164,17 +199,38 @@ async def async_start_entry(
     for event_type in (Connected, Reconnected, Disconnected):
         entry.async_on_unload(stream.subscribe(event_type, on_connection_changed))
 
-    # Names the stock integration's objects don't cover may change when the controller is reprogrammed, so forget them once the stock integration has refreshed
-    def on_master_updated(event: ObjectUpdated[Master]) -> None:
-        if "m_time" not in event.attrs_changed:
+    async def reload_project() -> None:
+        await asyncio.sleep(REPROGRAM_DELAY)
+        try:
+            await rpc.run(lambda: _load_project(client))
+        except Exception as err:  # noqa: BLE001
+            # Not a ClientError, since aiovantage can also raise decode or XML errors
+            LOGGER.warning(
+                "Failed to read the reprogrammed controller, reloading: %s",
+                error_text(err),
+            )
+            hass.config_entries.async_schedule_reload(entry.entry_id)
             return
 
-        async def clear_names() -> None:
-            await asyncio.sleep(NAMES_CLEAR_DELAY)
-            names.clear()
+        # Names looked up apart from the project may have changed too
+        names.clear()
 
-        entry.async_create_background_task(hass, clear_names(), "vantage_clear_names")
+    def on_master_updated(event: ObjectUpdated[Master]) -> None:
+        if "m_time" in event.attrs_changed:
+            entry.async_create_background_task(
+                hass, reload_project(), "vantage_reload_project"
+            )
 
     entry.async_on_unload(client.masters.subscribe(ObjectUpdated, on_master_updated))
+
+    # The entities lose their devices with the stock entry, so reload to report that at once
+    @callback
+    def on_entry_changed(change: ConfigEntryChange, changed: ConfigEntry) -> None:
+        if change is ConfigEntryChange.REMOVED and changed.entry_id == vantage_entry_id:
+            hass.config_entries.async_schedule_reload(entry.entry_id)
+
+    entry.async_on_unload(
+        async_dispatcher_connect(hass, SIGNAL_CONFIG_ENTRY_CHANGED, on_entry_changed)
+    )
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)

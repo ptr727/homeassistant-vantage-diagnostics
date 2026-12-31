@@ -2,7 +2,6 @@
 
 from dataclasses import replace
 from datetime import timedelta
-from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
 from aiovantage.events import Disconnected, ObjectAdded, Reconnected
@@ -17,7 +16,6 @@ from homeassistant.components.sensor import ATTR_STATE_CLASS, SensorStateClass
 from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN, EntityCategory
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr, entity_registry as er
-from homeassistant.helpers.dispatcher import async_dispatcher_send
 
 from .conftest import (
     ENCLOSURE_VID,
@@ -245,7 +243,9 @@ async def test_module_added_later_gets_sensors(
         identifiers={("vantage", "103")},
         name="Module 2",
     )
-    client.modules.fire(ObjectAdded(obj=make_module(103, "Module 2")))
+    module = make_module(103, "Module 2")
+    client.modules.objects.append(module)
+    client.modules.fire(ObjectAdded(obj=module))
     await hass.async_block_till_done()
 
     for key in MODULE_SENSORS:
@@ -311,20 +311,6 @@ def test_peer_address(writer: FakeWriter | None, address: str | None) -> None:
     assert peer_address(connection) == address
 
 
-async def test_host_sensor_unavailable_while_stock_entry_not_loaded(
-    hass: HomeAssistant,
-    init_integration: MockConfigEntry,
-    vantage_entry: MockConfigEntry,
-) -> None:
-    """Test that the host sensor is unavailable once the stock entry holds another client."""
-    # No state change, which would reload the entry, so only the check is exercised
-    vantage_entry.runtime_data = SimpleNamespace(client=FakeClient())
-    async_dispatcher_send(hass, runtime_of(init_integration).signal_connection_changed)
-    await hass.async_block_till_done()
-
-    assert state_of(hass, "host", MASTER_VID) == STATE_UNAVAILABLE
-
-
 @pytest.mark.parametrize("number", [2, None])
 async def test_no_controller_sensor_without_the_connected_master(
     hass: HomeAssistant,
@@ -343,13 +329,13 @@ async def test_no_controller_sensor_without_the_connected_master(
     assert sensor_id(hass, "hardware_model")
 
 
-async def test_no_controller_sensor_without_its_stock_device(
+async def test_controller_sensors_wait_for_the_stock_device(
     hass: HomeAssistant,
     config_entry: MockConfigEntry,
     fake_stream: type[FakeEventStream],
     vantage_entry: MockConfigEntry,
 ) -> None:
-    """Test that no host sensor is added when the stock integration has no device for the controller."""
+    """Test that the controller's sensors are added once the stock integration has a device for it."""
     registry = dr.async_get(hass)
     device = registry.async_get_device_by_identifier(
         ("vantage", str(MASTER_VID)),
@@ -362,3 +348,13 @@ async def test_no_controller_sensor_without_its_stock_device(
     await hass.async_block_till_done(wait_background_tasks=True)
 
     assert sensor_id(hass, "host", MASTER_VID) is None
+
+    # The stock integration may still be setting up, and creates the device later
+    registry.async_get_or_create(  # pyright: ignore[reportUnknownMemberType] - Home Assistant's async_get_or_create has a partly unknown Undefined default
+        config_entry_id=vantage_entry.entry_id,
+        identifiers={("vantage", str(MASTER_VID))},
+        name="Controller",
+    )
+    await hass.async_block_till_done()
+    assert sensor_id(hass, "host", MASTER_VID)
+    assert sensor_id(hass, "ip_address", MASTER_VID)

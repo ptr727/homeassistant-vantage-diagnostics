@@ -3,9 +3,13 @@
 from collections.abc import Awaitable, Callable
 from dataclasses import replace
 from typing import Any, cast
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
-from aiovantage.errors import ClientConnectionError, ClientResponseError
+from aiovantage.errors import (
+    ClientConnectionError,
+    ClientResponseError,
+    LoginFailedError,
+)
 import probatio as vol
 import pytest
 
@@ -36,6 +40,7 @@ from .conftest import (
     FakeClient,
     FakeEventStream,
     add_vantage_entry,
+    make_entry,
     runtime_of,
 )
 from .ha_common import MockConfigEntry
@@ -329,6 +334,7 @@ async def test_get_module_status(
     [
         (ClientConnectionError(), "ClientConnectionError"),
         (ValueError("Bad reply"), "Bad reply"),
+        (LoginFailedError("Bad login"), "Bad login"),
     ],
 )
 async def test_get_module_status_error(
@@ -374,16 +380,14 @@ async def test_two_controllers_are_merged(
     hass: HomeAssistant,
     init_integration: MockConfigEntry,
     fake_stream: type[FakeEventStream],
+    vantage_class: MagicMock,
 ) -> None:
     """Test that a call reads every loaded companion entry."""
     other_client = FakeClient()
     other_client.host = "192.0.2.11"
-    other_stock = add_vantage_entry(hass, other_client)
-    second = MockConfigEntry(
-        domain=DOMAIN,
-        data={"vantage_entry_id": other_stock.entry_id},
-        unique_id=other_stock.entry_id,
-    )
+    other_client.masters.objects[0].serial_number = 654321
+    vantage_class.return_value = other_client
+    second = make_entry(add_vantage_entry(hass, other_client), other_client.host)
     second.add_to_hass(hass)
     with patch.object(fake_stream, "supports_enhanced_log", False):
         await hass.config_entries.async_setup(second.entry_id)

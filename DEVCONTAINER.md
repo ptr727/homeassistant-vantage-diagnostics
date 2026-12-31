@@ -18,8 +18,8 @@ scripts/lint      # verify only: ruff format --check, ruff check, mypy --strict,
 It fails non-zero on any ruff, format, `mypy --strict`, or `pyright` violation, so "green locally" matches "green on GitHub".
 When it fails on an auto-fixable issue, run `scripts/fix` and run lint again.
 
-This integration declares no `requirements` of its own.
-It runs on the `aiovantage` version the stock Vantage InFusion integration installs.
+The manifest's `requirements` accept any `aiovantage` from a minimum version up.
+The stock Vantage InFusion integration pins one version, which Home Assistant then installs for both.
 The test requirements pin that version in `requirements-test.txt`.
 `scripts/setup` and each CI test leg apply the installed Home Assistant's `package_constraints.txt`, so its libraries run at the versions Home Assistant lists.
 
@@ -40,7 +40,7 @@ Each script is wired as a VS Code task in [.vscode/tasks.json](.vscode/tasks.jso
 
 On first run HA is seeded with a minimal config ([`scripts/init-config`](scripts/init-config)).
 The `default_config` entry is intentionally omitted, since its heavy optional dependencies are not installed in the devcontainer.
-This integration reuses the stock Vantage InFusion connection, so add that integration to the dev instance first.
+This integration's entities join the stock Vantage InFusion integration's devices, so add that integration to the dev instance first.
 Then add this integration from **Settings -> Devices & Services -> Add Integration -> Vantage Diagnostics**.
 
 ## Host Prerequisites

@@ -1,4 +1,4 @@
-"""Resolve Vantage object names, including objects the stock integration doesn't load."""
+"""Resolve Vantage object names, including objects the client doesn't load."""
 
 import asyncio
 from functools import partial
@@ -75,7 +75,7 @@ class ObjectNames:
 
     async def info(self, vid: int) -> ObjectInfo:
         """Return the name, parent and position of an object."""
-        # Objects the stock integration loaded, such as buttons, sensors, modules and tasks
+        # Objects the client loaded, such as buttons, sensors, modules and tasks
         if vid in self._vantage:
             obj = self._vantage[vid]
             return ObjectInfo(obj.name or f"VID {vid}", parent_vid(obj), position(obj))

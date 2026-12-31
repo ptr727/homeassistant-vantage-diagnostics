@@ -116,7 +116,7 @@ async def test_trigger_from_unloaded_object(
     fake_stream: type[FakeEventStream],
     enclosure_lookup: Any,
 ) -> None:
-    """Test that a source the stock client lacks is looked up once, then cached."""
+    """Test that a source the project lacks is looked up once, then cached."""
     events = async_capture_events(hass, EVENT_TRIGGER)
     timer = SimpleNamespace(vid=70, obj=SimpleNamespace(name="Sunset", parent=None))
     enclosure_lookup.return_value = [timer]

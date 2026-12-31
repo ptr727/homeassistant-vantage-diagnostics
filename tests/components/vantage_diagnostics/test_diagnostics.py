@@ -10,7 +10,15 @@ import pytest
 from custom_components.vantage_diagnostics.aiovantage_diag import ModuleInfo
 from homeassistant.core import HomeAssistant
 
-from .conftest import ENCLOSURE_VID, MODULE_VID, FakeEventStream, runtime_of
+from .conftest import (
+    ENCLOSURE_VID,
+    HOST,
+    MODULE_VID,
+    PASSWORD,
+    USERNAME,
+    FakeEventStream,
+    runtime_of,
+)
 from .ha_common import MockConfigEntry, get_diagnostics
 
 
@@ -38,6 +46,8 @@ async def test_loaded_entry(
 
     data = await get_diagnostics(hass, hass_client, config_entry)
 
+    text = str(data)
+    assert not [secret for secret in (HOST, USERNAME, PASSWORD) if secret in text]
     assert isinstance(data.pop("aiovantage"), str)
     assert data == {
         "entry_state": "loaded",
