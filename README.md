@@ -489,10 +489,8 @@ Licensed under the [MIT License][license]\
 
 [actions-link]: https://github.com/ptr727/homeassistant-vantage-diagnostics/actions
 [commits-link]: https://github.com/ptr727/homeassistant-vantage-diagnostics/commits/main
-[configflow-link]: https://my.home-assistant.io/redirect/config_flow_start/?domain=vantage_diagnostics
 [github-link]: https://github.com/ptr727/homeassistant-vantage-diagnostics
 [issues-link]: https://github.com/ptr727/homeassistant-vantage-diagnostics/issues
-[marketplace-link]: https://my.home-assistant.io/redirect/marketplace_repository/?owner=ptr727&repository=homeassistant-vantage-diagnostics&category=integration
 [releases-link]: https://github.com/ptr727/homeassistant-vantage-diagnostics/releases
 
 <!-- Repo -->
@@ -514,6 +512,7 @@ Licensed under the [MIT License][license]\
 [aiovantage-link]: https://github.com/loopj/aiovantage
 [codecov-link]: https://about.codecov.io/
 [coderabbit-link]: https://www.coderabbit.ai/
+[configflow-link]: https://my.home-assistant.io/redirect/config_flow_start/?domain=vantage_diagnostics
 [coverage-link]: https://app.codecov.io/gh/ptr727/homeassistant-vantage-diagnostics
 [create-pull-request-link]: https://github.com/marketplace/actions/create-pull-request
 [cspell-link]: https://cspell.org
@@ -528,6 +527,7 @@ Licensed under the [MIT License][license]\
 [home-assistant-link]: https://www.home-assistant.io/
 [jq-link]: https://jqlang.org/
 [markdownlint-cli2-link]: https://github.com/DavidAnson/markdownlint-cli2
+[marketplace-link]: https://my.home-assistant.io/redirect/marketplace_repository/?owner=ptr727&repository=homeassistant-vantage-diagnostics&category=integration
 [mypy-link]: https://mypy-lang.org/
 [nerdbank-gitversioning-link]: https://github.com/dotnet/Nerdbank.GitVersioning
 [paths-filter-link]: https://github.com/dorny/paths-filter
