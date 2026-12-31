@@ -8,6 +8,7 @@ on:
     - cron: "0 6 * * *"
   workflow_dispatch:
 
+# GOVERNANCE.md "Workflow YAML Conventions" Concurrency exception (5).
 concurrency:
   group: ${{ github.workflow }}
   cancel-in-progress: true
