@@ -198,6 +198,7 @@ async def test_connection_failure(
     assert reauth is (state is ConfigEntryState.SETUP_ERROR)
 
 
+@pytest.mark.usefixtures("controller")
 async def test_loads_with_a_replaced_login(
     hass: HomeAssistant,
     config_entry: MockConfigEntry,
@@ -212,19 +213,12 @@ async def test_loads_with_a_replaced_login(
 
     fake_stream.start_error = None
     (form,) = config_entry.async_get_active_flows(hass, {SOURCE_REAUTH})
-    controller = VantageControllerDetails(HOST, supports_ssl=True, requires_auth=True)
-    flow = "custom_components.vantage_diagnostics.config_flow"
-    with (
-        patch(f"{flow}.get_controller_details", return_value=controller),
-        patch(f"{flow}.validate_credentials", return_value=True),
-        patch(f"{flow}.get_serial_from_controller", return_value=SERIAL),
+    for user_input in (
+        {CONF_HOST: HOST},
+        {CONF_USERNAME: "guest", CONF_PASSWORD: "new-password"},
     ):
-        for user_input in (
-            {CONF_HOST: HOST},
-            {CONF_USERNAME: "guest", CONF_PASSWORD: "new-password"},
-        ):
-            await hass.config_entries.flow.async_configure(form["flow_id"], user_input)  # pyright: ignore[reportUnknownMemberType] - Home Assistant's FlowManager.async_configure takes a bare dict
-        await hass.async_block_till_done()
+        await hass.config_entries.flow.async_configure(form["flow_id"], user_input)  # pyright: ignore[reportUnknownMemberType] - Home Assistant's FlowManager.async_configure takes a bare dict
+    await hass.async_block_till_done()
 
     assert state_of(config_entry) is ConfigEntryState.LOADED
     assert vantage_class.call_args.args[:3] == (HOST, "guest", "new-password")
