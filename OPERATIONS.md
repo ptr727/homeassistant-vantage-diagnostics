@@ -51,6 +51,8 @@ A module in an enclosure that can't be read keeps its last values, and its conne
 The last values are held in memory, so after a restart or reload they are unknown until the module is next read.
 The event stream sensor turns off when the stream drops after setup.
 The entry reloads if the controller answers while the stream stays down, since the stream stops trying once its login is refused.
+It does not while a login request for the entry is open, since a reload would close that form.
+Entering the login reloads the entry.
 If the stream can't connect at setup, the entry retries and every entity stays unavailable.
 So an alert on the stream watches for both off and unavailable.
 The controller entities are added only when the stock integration has a device for the master this integration connects to.

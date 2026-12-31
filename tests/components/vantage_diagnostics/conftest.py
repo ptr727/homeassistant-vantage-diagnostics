@@ -6,6 +6,7 @@ from types import SimpleNamespace
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock, PropertyMock, patch
 
+from aiovantage.discovery import VantageControllerDetails
 import pytest
 from xsdata.formats.dataclass.models.generics import AnyElement
 
@@ -404,6 +405,38 @@ def forget_setup_lookup(
 ) -> None:
     """Forget the enclosure lookup the bus read at setup made, so a test counts only its own."""
     enclosure_lookup.reset_mock()
+
+
+class Controller:
+    """The replies of a controller to the sign-in checks."""
+
+    def __init__(self, details: AsyncMock, valid: AsyncMock, serial: AsyncMock) -> None:
+        """Hold the mocked checks."""
+        self.details = details
+        self.valid = valid
+        self.serial = serial
+
+
+@pytest.fixture
+def requires_auth() -> bool:
+    """Whether the controller needs a login."""
+    return True
+
+
+@pytest.fixture
+def controller(requires_auth: bool) -> Generator[Controller]:
+    """Answer the sign-in checks as a reachable controller that accepts the login."""
+
+    async def details(host: str, **_: Any) -> VantageControllerDetails:
+        return VantageControllerDetails(host, True, requires_auth)
+
+    module = "custom_components.vantage_diagnostics.config_flow"
+    with (
+        patch(f"{module}.get_controller_details", side_effect=details) as get_details,
+        patch(f"{module}.validate_credentials", return_value=True) as valid,
+        patch(f"{module}.get_serial_from_controller", return_value=SERIAL) as serial,
+    ):
+        yield Controller(get_details, valid, serial)
 
 
 @pytest.fixture

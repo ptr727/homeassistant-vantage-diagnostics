@@ -1,11 +1,9 @@
 """Tests for the Vantage Diagnostics config flow."""
 
-from collections.abc import Generator, Mapping
+from collections.abc import Mapping
 from ipaddress import ip_address
 from typing import Any
-from unittest.mock import AsyncMock, patch
 
-from aiovantage.discovery import VantageControllerDetails
 from aiovantage.errors import ClientConnectionError
 import pytest
 
@@ -34,6 +32,7 @@ from .conftest import (
     PASSWORD,
     SERIAL,
     USERNAME,
+    Controller,
     FakeClient,
     add_vantage_entry,
     make_entry,
@@ -44,38 +43,6 @@ pytestmark = pytest.mark.usefixtures("mock_setup_entry", "controller")
 
 NEW_HOST = "192.0.2.30"
 LOGIN = {CONF_USERNAME: USERNAME, CONF_PASSWORD: PASSWORD}
-
-
-class Controller:
-    """The replies of a controller to the sign-in checks."""
-
-    def __init__(self, details: AsyncMock, valid: AsyncMock, serial: AsyncMock) -> None:
-        """Hold the mocked checks."""
-        self.details = details
-        self.valid = valid
-        self.serial = serial
-
-
-@pytest.fixture
-def requires_auth() -> bool:
-    """Whether the controller needs a login."""
-    return True
-
-
-@pytest.fixture
-def controller(requires_auth: bool) -> Generator[Controller]:
-    """Answer the sign-in checks as a reachable controller that accepts the login."""
-
-    async def details(host: str, **_: Any) -> VantageControllerDetails:
-        return VantageControllerDetails(host, True, requires_auth)
-
-    module = "custom_components.vantage_diagnostics.config_flow"
-    with (
-        patch(f"{module}.get_controller_details", side_effect=details) as get_details,
-        patch(f"{module}.validate_credentials", return_value=True) as valid,
-        patch(f"{module}.get_serial_from_controller", return_value=SERIAL) as serial,
-    ):
-        yield Controller(get_details, valid, serial)
 
 
 async def configure(
