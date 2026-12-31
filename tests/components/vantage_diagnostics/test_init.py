@@ -21,6 +21,7 @@ from custom_components.vantage_diagnostics.const import (
     SERVICE_GET_TRIGGER_HISTORY,
 )
 from homeassistant.config_entries import SOURCE_REAUTH, ConfigEntryState
+from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_USERNAME
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.loader import IntegrationNotFound, async_get_integration
@@ -197,6 +198,39 @@ async def test_connection_failure(
     assert reauth is (state is ConfigEntryState.SETUP_ERROR)
 
 
+async def test_loads_with_a_replaced_login(
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+    fake_stream: type[FakeEventStream],
+    vantage_class: MagicMock,
+) -> None:
+    """Test that the entry loads once the login the controller refused is replaced."""
+    fake_stream.start_error = LoginFailedError("Bad login")
+    config_entry.add_to_hass(hass)
+    assert not await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+
+    fake_stream.start_error = None
+    (form,) = config_entry.async_get_active_flows(hass, {SOURCE_REAUTH})
+    controller = VantageControllerDetails(HOST, supports_ssl=True, requires_auth=True)
+    flow = "custom_components.vantage_diagnostics.config_flow"
+    with (
+        patch(f"{flow}.get_controller_details", return_value=controller),
+        patch(f"{flow}.validate_credentials", return_value=True),
+        patch(f"{flow}.get_serial_from_controller", return_value=SERIAL),
+    ):
+        for user_input in (
+            {CONF_HOST: HOST},
+            {CONF_USERNAME: "guest", CONF_PASSWORD: "new-password"},
+        ):
+            await hass.config_entries.flow.async_configure(form["flow_id"], user_input)  # pyright: ignore[reportUnknownMemberType] - Home Assistant's FlowManager.async_configure takes a bare dict
+        await hass.async_block_till_done()
+
+    assert state_of(config_entry) is ConfigEntryState.LOADED
+    assert vantage_class.call_args.args[:3] == (HOST, "guest", "new-password")
+    assert not any(config_entry.async_get_active_flows(hass, {SOURCE_REAUTH}))
+
+
 async def test_version_1_entry_asks_for_the_login(
     hass: HomeAssistant, vantage_entry: MockConfigEntry, vantage_class: MagicMock
 ) -> None:
@@ -342,6 +376,31 @@ async def test_login_refused_while_reconnecting(
     assert details.await_count == 2
     assert state_of(init_integration) is ConfigEntryState.SETUP_ERROR
     assert any(init_integration.async_get_active_flows(hass, {SOURCE_REAUTH}))
+
+
+async def test_open_login_form_is_left_alone(
+    hass: HomeAssistant,
+    init_integration: MockConfigEntry,
+    fake_stream: type[FakeEventStream],
+) -> None:
+    """Test that the entry reloads for a lost stream only once no login form is open."""
+    form = await init_integration.start_reauth_flow(hass)
+    controller = VantageControllerDetails(HOST, supports_ssl=True, requires_auth=True)
+    with (
+        patch(f"{MODULE}.STREAM_CHECK_INTERVAL", 0),
+        patch(f"{MODULE}.get_controller_details", return_value=controller) as details,
+    ):
+        fake_stream.instances[0].emit(Disconnected())
+        for _ in range(10):
+            await asyncio.sleep(0)
+        details.assert_not_called()
+        assert any(init_integration.async_get_active_flows(hass, {SOURCE_REAUTH}))
+
+        hass.config_entries.flow.async_abort(form["flow_id"])
+        await hass.async_block_till_done(wait_background_tasks=True)
+
+    details.assert_awaited_once()
+    assert len(fake_stream.instances) == 2
 
 
 async def test_reconnected_stream_is_left_alone(

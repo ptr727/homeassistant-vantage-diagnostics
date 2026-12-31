@@ -16,10 +16,10 @@ Home Assistant integration adding controller diagnostics to the Vantage InFusion
     - `vantage_module_recovered` is `vantage_diagnostics_module_recovered`.
   - **Breaking**: re-import the **Vantage module fault** blueprint, since the earlier version listens for the old names. The new one needs version 0.2 or later of this integration.
   - The **Vantage module fault** blueprint's fault notification lists every load on the module that was on, since one breaker can feed several line feeds. Re-import the blueprint to get this, even if you did so for an earlier 0.2 release.
-  - **Breaking**: Home Assistant 2026.11 is the minimum version.
+  - **Breaking**: Home Assistant 2026.11 and Vantage InFusion 0.16.0 are the minimum versions.
   - A diagnostics download for bug reports, with the event stream state, module status and stored fault reports. It leaves out the controller's address and the names in your Vantage project. After a failed setup it holds the entry's state and the `aiovantage` version.
   - Adding this integration before the Vantage InFusion one says to set that one up first, where it failed with an unknown error.
-  - It declares the `aiovantage` library itself, and accepts the version the Vantage InFusion integration installs.
+  - It declares the `aiovantage` library itself, version 0.23.5 or later. Vantage InFusion 0.16.0 is the first release to install one that new.
   - The logbook no longer describes trigger and system log events recorded under the old names.
   - Marketplace categories, so its filters find this integration.
   - The README covers requirements, example automations, known limitations, troubleshooting and removal.

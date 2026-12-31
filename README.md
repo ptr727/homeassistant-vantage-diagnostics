@@ -9,6 +9,8 @@ It installs through the Home Assistant Marketplace.
 
 <!-- ha-marketplace:exclude-start -->
 
+[![Open this integration in the Marketplace][marketplace-shield]][marketplace-link]
+
 ## Build and Distribution <!-- omit from toc -->
 
 - **Source Code**: [GitHub][github-link] for source, issues, and CI/CD pipelines.
@@ -35,7 +37,7 @@ Releases ship on demand.
 - **Breaking**: this integration signs in to the controller by itself. After updating, Home Assistant asks for the controller's host and login. It records nothing until you enter them.
 - **Breaking**: the events have new names, which start with `vantage_diagnostics_`. Update each automation that listens for one, and re-import the **Vantage module fault** blueprint.
 - The blueprint's fault notification lists every load that was on. Re-import it to get this, even if you did so for an earlier 0.2 release.
-- **Breaking**: Home Assistant 2026.11 is the minimum version.
+- **Breaking**: Home Assistant 2026.11 and Vantage InFusion 0.16.0 are the minimum versions.
 - Added a diagnostics download for bug reports.
 - Adding the integration without the Vantage InFusion one says to set that one up first.
 
@@ -72,7 +74,7 @@ See [Release History][history] for complete release notes and older versions.
 This integration adds controller diagnostics to a Home Assistant instance that already runs the stock Vantage InFusion integration.
 The stock integration must be installed and have the controller set up first, since the entities here join the devices it creates.
 This integration has a login and connections of its own, and never reads the stock integration's.
-It uses the same `aiovantage` library, and accepts the version the stock integration installs.
+It uses the same `aiovantage` library, and needs a version that the stock integration installs from 0.16.0 on.
 The controller's diagnostic protocol, which `aiovantage` does not cover, is part of this integration, in `custom_components/vantage_diagnostics/aiovantage_diag/`.
 It keeps working while the stock integration reloads or fails to load.
 
@@ -94,7 +96,7 @@ Use it to:
 ## Requirements
 
 - Home Assistant 2026.11 or later.
-- The [Vantage InFusion][vantage-integration-link] integration by loopj, with your controller set up in it. This integration is tested with its version 0.16.0.
+- The [Vantage InFusion][vantage-integration-link] integration by loopj, version 0.16.0 or later, with your controller set up in it.
 - The host and login of that Vantage InFusion controller. The login can be the one the stock integration uses.
 - For the trigger and system log events, controller firmware with the enhanced log.
 
@@ -105,24 +107,24 @@ Matching loads to a line feed is known for the SDM-12 only, as [Known Limitation
 
 ## Installation
 
-Install and set up the [Vantage InFusion][vantage-integration-link] integration by loopj first, and wait for it to load, then follow these steps.
-The Marketplace is built into Home Assistant 2026.11 or later, where it replaced HACS.
+The Marketplace is built into Home Assistant 2026.11 and later, where it replaced HACS.
 
-1. Confirm the Vantage InFusion integration is installed and shows as loaded under **Settings -> Devices & services**.
-1. Open this repository in the Marketplace with the button below. Or open **Settings -> Marketplace**, select **Add from link**, and enter `https://github.com/ptr727/homeassistant-vantage-diagnostics`.
-   The Marketplace asks you to connect a GitHub account first if you have not.
-1. Install **Vantage Diagnostics** and restart Home Assistant.
-1. Open **Settings -> Devices & services** and add **Vantage Diagnostics**, as [Configuration](#configuration) describes.
+1. Install and set up the [Vantage InFusion][vantage-integration-link] integration by loopj first. Check that it shows as loaded under **Settings -> Devices & services**.
+1. Open **Settings -> Marketplace** and search for **Vantage Diagnostics**. Or open it with the button below.
+1. Install it. Restart Home Assistant if **Settings -> System -> Repairs** asks for it.
+1. Add your controller as [Configuration](#configuration) describes.
 
-[![Open this repository in the Marketplace][marketplace-shield]][marketplace-link]
+[![Open this integration in the Marketplace][marketplace-shield]][marketplace-link]
 
 <!-- ha-marketplace:exclude-end -->
 
 ## Configuration
 
-After you install it and restart Home Assistant, open **Settings -> Devices & services**.
-Home Assistant discovers a controller on your network, so **Vantage Diagnostics** may already show there to add.
-Otherwise select **Add Integration**, then **Vantage Diagnostics**.
+Open **Settings -> Devices & services -> Add Integration** and select **Vantage Diagnostics**, or use the button below.
+Home Assistant can also discover a controller on your network, and then shows **Vantage Diagnostics** there to add.
+
+[![Add the integration to Home Assistant][configflow-shield]][configflow-link]
+
 Setup asks for these:
 
 | Field | What to enter |
@@ -132,7 +134,7 @@ Setup asks for these:
 | **Password** | That user's password. A controller that needs no login skips both |
 
 Use the same login as for the Vantage InFusion integration.
-Home Assistant keeps each integration's login separate, so this one can't take it from there.
+This integration doesn't read the login you entered there.
 
 Setup finds the controller's device in the Vantage InFusion integration by its serial number, and stops if there is none.
 Add each further controller system the same way.
@@ -474,6 +476,7 @@ Licensed under the [MIT License][license]\
 <!-- Shields -->
 
 [buildstatus-shield]: https://img.shields.io/github/actions/workflow/status/ptr727/homeassistant-vantage-diagnostics/test-pull-request.yml?logo=github&label=Build%20Status
+[configflow-shield]: https://my.home-assistant.io/badges/config_flow_start.svg
 [coverage-shield]: https://img.shields.io/codecov/c/github/ptr727/homeassistant-vantage-diagnostics?logo=codecov&label=Coverage
 [haversion-shield]: https://img.shields.io/badge/Home_Assistant-2026.11.0%2B-41BDF5?logo=homeassistant
 [lastcommit-shield]: https://img.shields.io/github/last-commit/ptr727/homeassistant-vantage-diagnostics?logo=github&label=Last%20Commit
@@ -486,6 +489,7 @@ Licensed under the [MIT License][license]\
 
 [actions-link]: https://github.com/ptr727/homeassistant-vantage-diagnostics/actions
 [commits-link]: https://github.com/ptr727/homeassistant-vantage-diagnostics/commits/main
+[configflow-link]: https://my.home-assistant.io/redirect/config_flow_start/?domain=vantage_diagnostics
 [github-link]: https://github.com/ptr727/homeassistant-vantage-diagnostics
 [issues-link]: https://github.com/ptr727/homeassistant-vantage-diagnostics/issues
 [marketplace-link]: https://my.home-assistant.io/redirect/marketplace_repository/?owner=ptr727&repository=homeassistant-vantage-diagnostics&category=integration

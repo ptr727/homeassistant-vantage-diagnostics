@@ -209,7 +209,7 @@ variables:
     {% elif kind == 'fallback' %}Vantage line power lost
     {% else %}Vantage module fault test{% endif %}
   message: >-
-    {% macro level(load) %}{{ 'unknown' if load.level is none else 'off' if load.level == 0 else (load.level | round | int) ~ '%' }}{% endmacro %}
+    {% macro level(load) %}{{ 'unknown' if load.level is none else (load.level | round | int) ~ '%' }}{% endmacro %}
     {% macro duration(seconds) %}{% set s = seconds | float(0) | round | int %}{{ '%d min %d s' % (s // 60, s % 60) if s >= 60 else '%d s' % s }}{% endmacro %}
     {% if kind == 'fault' %}
       {% set at = (report.time | as_datetime | as_local).strftime('%H:%M') %}

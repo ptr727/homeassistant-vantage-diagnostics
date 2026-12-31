@@ -11,6 +11,7 @@ from aiovantage.objects import Master
 
 from homeassistant.config_entries import (
     SIGNAL_CONFIG_ENTRY_CHANGED,
+    SOURCE_REAUTH,
     ConfigEntry,
     ConfigEntryChange,
 )
@@ -170,6 +171,9 @@ async def async_start_entry(
     async def watch_stream() -> None:
         while True:
             await asyncio.sleep(STREAM_CHECK_INTERVAL)
+            # A reload closes an open login form, and submitting that form reloads anyway
+            if any(entry.async_get_active_flows(hass, {SOURCE_REAUTH})):
+                continue
             if await get_controller_details(
                 host, ssl_context_factory=get_default_no_verify_context
             ):
