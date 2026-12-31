@@ -21,6 +21,7 @@ Home Assistant integration adding controller diagnostics to the Vantage InFusion
   - Adding this integration before the Vantage InFusion one says to set that one up first, where it failed with an unknown error.
   - It declares the `aiovantage` library itself, version 0.23.5 or later. Vantage InFusion 0.16.0 is the first release to install one that new.
   - The logbook no longer describes trigger and system log events recorded under the old names.
+  - Listed in the Home Assistant Marketplace. Search for **Vantage Diagnostics** there to install it.
   - Marketplace categories, so its filters find this integration.
   - The README covers requirements, example automations, known limitations, troubleshooting and removal.
 - **Version 0.1**:

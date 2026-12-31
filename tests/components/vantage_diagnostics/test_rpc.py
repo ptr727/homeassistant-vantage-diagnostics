@@ -1,8 +1,14 @@
 """Tests for running requests on the shared connection."""
 
 import asyncio
+from unittest.mock import MagicMock
 
-from aiovantage.errors import ClientConnectionError
+from aiovantage.errors import (
+    ClientConnectionError,
+    ClientError,
+    LoginFailedError,
+    LoginRequiredError,
+)
 import pytest
 
 from custom_components.vantage_diagnostics.const import UNLOADED
@@ -16,7 +22,7 @@ from .ha_common import MockConfigEntry
 
 async def test_cancelled_caller_leaves_the_request_running() -> None:
     """Test that cancelling the wait for a request does not cancel the request."""
-    rpc = SharedRpc()
+    rpc = SharedRpc(MagicMock())
     release = asyncio.Event()
     finished = asyncio.Event()
 
@@ -39,7 +45,7 @@ async def test_cancelled_caller_leaves_the_request_running() -> None:
 
 async def test_shutdown_waits_for_requests_and_refuses_new_ones() -> None:
     """Test that a shutdown stops new requests and awaits those sent."""
-    rpc = SharedRpc()
+    rpc = SharedRpc(MagicMock())
     started = asyncio.Event()
     release = asyncio.Event()
 
@@ -65,7 +71,7 @@ async def test_shutdown_waits_for_requests_and_refuses_new_ones() -> None:
 
 async def test_request_not_sent_once_closed_before_it_starts() -> None:
     """Test that a request is not sent once the runner closed after run() was called."""
-    rpc = SharedRpc()
+    rpc = SharedRpc(MagicMock())
     sent = False
 
     async def request() -> None:
@@ -90,7 +96,7 @@ async def test_shutdown_cancels_a_stuck_request(
         "custom_components.vantage_diagnostics.rpc.SHUTDOWN_TIMEOUT", 0.01
     )
     caplog.set_level("DEBUG")
-    rpc = SharedRpc()
+    rpc = SharedRpc(MagicMock())
     started = asyncio.Event()
     stuck = asyncio.Event()
 
@@ -109,13 +115,39 @@ async def test_shutdown_cancels_a_stuck_request(
 
 async def test_request_error_reaches_the_caller_only_once() -> None:
     """Test that a failing request raises to its caller."""
-    rpc = SharedRpc()
+    rpc = SharedRpc(MagicMock())
 
     async def request() -> None:
         raise ValueError("Bad reply")
 
     with pytest.raises(ValueError, match="Bad reply"):
         await rpc.run(request)
+
+
+@pytest.mark.parametrize(
+    ("error", "closes"),
+    [
+        (LoginFailedError("Bad login"), 1),
+        (LoginRequiredError("No login"), 1),
+        (ClientConnectionError("Refused"), 0),
+    ],
+)
+async def test_refused_login_closes_the_connection(
+    init_integration: MockConfigEntry,
+    client: FakeClient,
+    error: ClientError,
+    closes: int,
+) -> None:
+    """Test that a refused login closes the config connection, so the next request logs in again."""
+
+    async def request() -> None:
+        raise error
+
+    with pytest.raises(type(error)):
+        await runtime_of(init_integration).rpc.run(request)
+
+    assert client.config_client.close.call_count == closes
+    client.close.assert_not_called()
 
 
 async def test_unload_awaits_a_request_in_flight(
